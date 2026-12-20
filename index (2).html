@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.png">
+<title>Зацеперы 700 — 120 FPS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:#0a0a0f;color:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+.hidden{display:none!important}
+#lobby{align-items:center;justify-content:center;padding:16px;background:radial-gradient(circle at top,#16213e,#0a0a0f 75%);gap:12px;text-align:center}
+.title{font-size:clamp(26px,6vw,44px);font-weight:900;letter-spacing:1px;text-shadow:0 0 18px #38bdf8}
+.badge{background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;padding:4px 12px;border-radius:99px;font-size:12px;font-weight:700}
+.views-box{font-size:18px;font-weight:800;background:#111827;padding:8px 16px;border-radius:12px;border:1px solid #374151}
+.btn{background:#1f2937;color:#fff;border:1px solid #4b5563;padding:10px 14px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;transition:.1s}
+.btn:active{transform:scale(.96)}
+.btn-main{background:linear-gradient(135deg,#0284c7,#2563eb);border:none;font-size:18px;padding:14px 28px;box-shadow:0 4px 20px rgba(37,99,235,.45)}
+.btn-freez{background:linear-gradient(135deg,#bae6fd,#0284c7);color:#082f49;border:1px solid #fff;box-shadow:0 0 15px rgba(125,211,252,.6)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.card{background:#111827;border:1px solid #374151;border-radius:16px;padding:16px;width:100%;max-width:420px;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.item{background:#1f2937;padding:10px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #374151}
+.item.active{border-color:#38bdf8;box-shadow:0 0 10px rgba(56,189,248,.3)}
+input{background:#0f172a;border:1px solid #475569;color:#fff;padding:10px;border-radius:8px;font-size:14px;width:100%;outline:none}
+#game{justify-content:space-between}
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:rgba(10,10,15,.85);border-bottom:1px solid #1f2937;font-size:12px;gap:6px;flex-wrap:wrap;z-index:10}
+#canvas-wrap{position:relative;flex:1;width:100%;overflow:hidden;background:#05070a}
+canvas{display:block;width:100%;height:100%}
+.counters{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 10px;background:#0f172a;border-top:1px solid #1e293b;font-size:11px;text-align:center}
+.c-box{background:#1e293b;padding:4px 6px;border-radius:8px}
+.c-box b{display:block;color:#38bdf8;font-size:12px}
+.controls{background:#0a0a0f;border-top:1px solid #1f2937;padding:8px 10px;display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto}
+.slider-row{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800}
+input[type=range]{flex:1;accent-color:#38bdf8;height:24px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{background:#1e293b;border:1px solid #334155;color:#cbd5e1;padding:5px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer}
+.chip.on{background:#0284c7;border-color:#7dd3fc;color:#fff}
+.chip.danger{background:#991b1b;border-color:#f87171;color:#fff}
+.bars{display:flex;gap:8px;font-size:11px}
+.bar{flex:1;background:#1e293b;height:14px;border-radius:7px;overflow:hidden;position:relative}
+.bar-fill{height:100%;width:0%;transition:width .1s}
+.bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;text-shadow:0 1px 2px #000}
+#alert{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(220,38,38,.9);padding:5px 12px;border-radius:99px;font-size:12px;font-weight:800;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<div id="lobby" class="screen">
+  <div class="badge">120 FPS • GLACIER EDITION</div>
+  <div class="title">ЗАЦЕПЕРЫ 700</div>
+  <div style="color:#94a3b8;font-size:13px">Венсус & Оператор • Крыша состава</div>
+  <div class="views-box">👁 <span id="l-views">0</span></div>
+  <div style="font-size:13px;color:#7dd3fc">Скин: <b id="l-skin">Чёрный стелс</b></div>
+  <button class="btn btn-main" onclick="startGame()">▶ НАЧАТЬ ЗАЕЗД</button>
+  <div class="row">
+    <button class="btn" onclick="openModal('quests')">📋 Задания</button>
+    <button class="btn" onclick="openModal('shop')">👕 Магазин</button>
+    <button class="btn btn-freez" onclick="openModal('promo')">❄️ Промокод</button>
+  </div>
+</div>
+
+<div id="game" class="screen hidden">
+  <div class="top-bar">
+    <div class="row" style="gap:4px">
+      <button class="btn" style="padding:4px 8px;font-size:12px" onclick="goLobby()">🏠</button>
+      <span id="fps-lbl" style="color:#4ade80;font-weight:800">120 FPS</span>
+      <span>👁 <b id="g-views">0</b></span>
+    </div>
+    <div class="row" style="gap:4px">
+      <button class="btn" style="padding:4px 8px;font-size:11px" id="btn-snd" onclick="toggleSnd()">🔇</button>
+      <button class="btn" style="padding:4px 8px;font-size:11px" id="btn-vib" onclick="toggleVib()">📳 ВКЛ</button>
+      <button class="btn" style="padding:4px 8px;font-size:11px" onclick="snap()">📸</button>
+      <button class="btn" style="padding:4px 8px;font-size:11px" onclick="togglePanel()">⚙️</button>
+      <button class="btn" style="padding:4px 8px;font-size:11px" onclick="toggleFS()">⛶</button>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="c"></canvas>
+    <div id="alert" class="hidden">⚠️ ВСТРЕЧНЫЙ ПОЕЗД!</div>
+  </div>
+
+  <div class="counters">
+    <div class="c-box">Падения<b id="st-falls">0 (Держатся)</b></div>
+    <div class="c-box">Венсус<b id="st-v">На крыше (держится)</b></div>
+    <div class="c-box">Оператор<b id="st-o">На крыше (снимает)</b></div>
+  </div>
+
+  <div class="controls" id="ctrl-panel">
+    <div class="slider-row">
+      <span id="spd-txt" style="min-width:82px;color:#38bdf8">140 км/ч</span>
+      <input type="range" id="spd-rng" min="0" max="700" value="140" oninput="setSpeed(+this.value)">
+      <button class="chip danger" onclick="eBrake()">🛑 СТОП</button>
+    </div>
+
+    <div class="bars">
+      <div class="bar"><div class="bar-fill" id="b-heat" style="background:linear-gradient(90deg,#f59e0b,#ef4444)"></div><span id="t-heat">Нагрев 0%</span></div>
+      <div class="bar"><div class="bar-fill" id="b-stam" style="background:#10b981;width:100%"></div><span id="t-stam">Силы 100%</span></div>
+    </div>
+
+    <div class="chips">
+      <button class="chip" id="c-auto" onclick="toggleAuto()">Авто: ВЫКЛ</button>
+      <button class="chip" id="c-pov" onclick="togglePov()">Вид: Со стороны</button>
+      <button class="chip" id="c-flt" onclick="nextFlt()">Фильтр: Обычный</button>
+      <button class="chip" id="c-slw" onclick="toggleSlow()">Slow-Mo</button>
+      <button class="chip" onclick="runCar()">🏃 Вагон</button>
+      <button class="chip" onclick="fight()">👊 Отбиться</button>
+      <button class="chip on" onclick="gasEscape()">⚡ Газ!</button>
+    </div>
+
+    <div id="adv-settings" class="chips">
+      <button class="chip on" onclick="setFPS(120,this)">120 FPS</button>
+      <button class="chip" onclick="setFPS(60,this)">60 FPS</button>
+      <button class="chip" onclick="setFPS(0,this)">Native</button>
+      <button class="chip on" onclick="setQ(2,this)">Ультра</button>
+      <button class="chip" onclick="setQ(1,this)">Сред</button>
+      <button class="chip" onclick="setQ(0,this)">Низк</button>
+      <button class="chip on" onclick="setW('clear',this)">Ясно</button>
+      <button class="chip" onclick="setW('cloud',this)">Облачно</button>
+      <button class="chip" onclick="setW('rain',this)">Дождь</button>
+      <button class="chip" onclick="setW('storm',this)">Гроза</button>
+      <button class="chip" onclick="setW('rainstorm',this)">Ливень+Гроза</button>
+      <button class="chip" onclick="setT('dawn',this)">Рассвет</button>
+      <button class="chip" onclick="setT('morning',this)">Утро</button>
+      <button class="chip on" onclick="setT('day',this)">День</button>
+      <button class="chip" onclick="setT('noon',this)">Полдень</button>
+      <button class="chip" onclick="setT('evening',this)">Вечер</button>
+      <button class="chip" onclick="setT('night',this)">Ночь</button>
+      <button class="chip on" onclick="setLoc('forest',this)">Опасный лес</button>
+      <button class="chip" onclick="setLoc('fear',this)">Страх венсуса</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-quests" class="modal hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b>📋 Задания заезда</b><button class="btn" onclick="closeModals()">✕</button></div>
+    <div id="q-list" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+
+<div id="modal-shop" class="modal hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b>👕 Магазин скинов (👁 <span id="s-views">0</span>)</b><button class="btn" onclick="closeModals()">✕</button></div>
+    <div id="s-list" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+
+<div id="modal-promo" class="modal hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b>❄️ Секретный промокод</b><button class="btn" onclick="closeModals()">✕</button></div>
+    <div style="font-size:12px;color:#94a3b8">Введи код создателя, чтобы открыть эксклюзивный скин:</div>
+    <input id="promo-inp" placeholder="Например: #CREATE" autocapitalize="characters">
+    <button class="btn btn-freez" onclick="applyPromo()">Активировать</button>
+    <div id="promo-msg" style="font-size:12px;font-weight:700"></div>
+  </div>
+</div>
+
+<script>
+const SKINS = [
+  {id:'stealth',name:'Чёрный стелс',desc:'Базовая чёрная форма, маска и кепка',cost:0,body:'#111827',trim:'#374151',cap:'#090d16',eye:'#38bdf8',trail:'rgba(255,255,255,0.25)',glacier:false},
+  {id:'neon',name:'Кибер-Неон',desc:'Тёмный костюм с кислотно-зелёным контуром',cost:1500,body:'#0f172a',trim:'#22c55e',cap:'#052e16',eye:'#4ade80',trail:'#4ade80',glacier:false},
+  {id:'ghost',name:'Ночной Призрак',desc:'Бело-серый тактический сет',cost:4000,body:'#cbd5e1',trim:'#64748b',cap:'#94a3b8',eye:'#f43f5e',trail:'#e2e8f0',glacier:false},
+  {id:'gold',name:'Золотой Хайп',desc:'Чёрно-золотой элитный костюм',cost:10000,body:'#18181b',trim:'#eab308',cap:'#ca8a04',eye:'#fef08a',trail:'#facc15',glacier:false},
+  {id:'freez',name:'❄️ FREEZ (M416 Ледник)',desc:'Эксклюзив: ледяной градиент, снайперская винтовка «Ледник» за спиной и неоновый шлейф от 250 км/ч',cost:-1,body:'#e0f2fe',trim:'#0284c7',cap:'#bae6fd',eye:'#38bdf8',trail:'#38bdf8',glacier:true}
+];
+
+const QUESTS = [
+  {id:'q1',name:'Разгон до 300 км/ч',goal:300,reward:800,type:'maxSpd'},
+  {id:'q2',name:'Безумие 700 км/ч',goal:700,reward:3500,type:'maxSpd'},
+  {id:'q3',name:'Проехать 5 км на крыше',goal:5000,reward:1200,type:'dist'},
+  {id:'q4',name:'Пролететь 3 тоннеля',goal:3,reward:1500,type:'tunnels'},
+  {id:'q5',name:'Уйти от облавы охраны',goal:1,reward:2500,type:'escapes'}
+];
+
+let save = JSON.parse(localStorage.getItem('zac700')||'null') || {
+  views:0, skin:'stealth', unlocked:['stealth'], claimed:[], stats:{maxSpd:0,dist:0,tunnels:0,escapes:0}
+};
+function persist(){ localStorage.setItem('zac700', JSON.stringify(save)); updUI(); }
+
+let st = {
+  playing:false, speed:140, targetSpeed:140, dist:0, heat:0, stam:100,
+  weather:'clear', time:'day', loc:'forest', pov:false, filter:0, slow:false, auto:false,
+  vib:true, snd:false, fpsCap:120, qual:2, carIdx:1,
+  tunnel:0, tunnelTimer:18, oncoming:0, oncomingTimer:12,
+  guards:0, guardProg:0, heli:0, windGust:0, lightning:0, shake:0, switchBump:0
+};
+
+const FILTERS = ['Обычный','VHS','Ночное','Рыбий глаз'];
+const c = document.getElementById('c'), ctx = c.getContext('2d',{alpha:false,desynchronized:true});
+let W=800, H=450, dpr=1;
+function resize(){
+  const r = document.getElementById('canvas-wrap').getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio||1, st.qual===2?2:1.5);
+  W = c.width = Math.max(300, Math.floor(r.width*dpr));
+  H = c.height = Math.max(200, Math.floor(r.height*dpr));
+}
+window.addEventListener('resize', resize);
+
+let actx=null, windGain=null;
+function toggleSnd(){
+  st.snd = !st.snd;
+  document.getElementById('btn-snd').textContent = st.snd ? '🔊' : '🔇';
+  if(st.snd && !actx){
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    const buf = actx.createBuffer(1, actx.sampleRate*2, actx.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const src = actx.createBufferSource(); src.buffer=buf; src.loop=true;
+    const flt = actx.createBiquadFilter(); flt.type='lowpass'; flt.frequency.value=380;
+    windGain = actx.createGain(); windGain.gain.value=0.02;
+    src.connect(flt); flt.connect(windGain); windGain.connect(actx.destination);
+    src.start();
+  }
+  if(actx && actx.state==='suspended') actx.resume();
+}
+function beep(freq,dur,type='sawtooth',vol=0.08){
+  if(!st.snd || !actx) return;
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=type; o.frequency.value=freq; g.gain.value=vol;
+  o.connect(g); g.connect(actx.destination);
+  o.start(); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime+dur); o.stop(actx.currentTime+dur);
+}
+function buzz(ms){ if(st.vib && navigator.vibrate) navigator.vibrate(ms); }
+
+function updUI(){
+  document.getElementById('l-views').textContent = Math.floor(save.views);
+  document.getElementById('g-views').textContent = Math.floor(save.views);
+  document.getElementById('s-views').textContent = Math.floor(save.views);
+  const sk = SKINS.find(s=>s.id===save.skin)||SKINS[0];
+  document.getElementById('l-skin').textContent = sk.name;
+}
+function openModal(id){
+  closeModals();
+  if(id==='quests') renderQuests();
+  if(id==='shop') renderShop();
+  document.getElementById('modal-'+id).classList.remove('hidden');
+}
+function closeModals(){ document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden')); }
+
+function renderQuests(){
+  const box = document.getElementById('q-list'); box.innerHTML='';
+  QUESTS.forEach(q=>{
+    const val = Math.min(q.goal, Math.floor(save.stats[q.type]||0));
+    const done = val >= q.goal, claimed = save.claimed.includes(q.id);
+    const el = document.createElement('div'); el.className='item';
+    el.innerHTML = `<div><b>${q.name}</b><div style="font-size:11px;color:#94a3b8">${val} / ${q.goal} • Награда: 👁 ${q.reward}</div></div>`;
+    const b = document.createElement('button'); b.className='btn';
+    if(claimed){ b.textContent='✓ Получено'; b.disabled=true; }
+    else if(done){ b.textContent='Забрать'; b.classList.add('btn-freez'); b.onclick=()=>{ save.claimed.push(q.id); save.views+=q.reward; persist(); renderQuests(); }; }
+    else { b.textContent='В процессе'; b.disabled=true; }
+    el.appendChild(b); box.appendChild(el);
+  });
+}
+
+function renderShop(){
+  const box = document.getElementById('s-list'); box.innerHTML='';
+  SKINS.forEach(s=>{
+    const owned = save.unlocked.includes(s.id);
+    if(s.cost===-1 && !owned) return;
+    const active = save.skin===s.id;
+    const el = document.createElement('div'); el.className='item'+(active?' active':'');
+    el.innerHTML = `<div><b style="${s.glacier?'color:#7dd3fc':''}">${s.name}</b><div style="font-size:11px;color:#94a3b8">${s.desc}</div></div>`;
+    const b = document.createElement('button'); b.className='btn';
+    if(active){ b.textContent='Надето'; b.disabled=true; }
+    else if(owned){ b.textContent='Выбрать'; b.onclick=()=>{ save.skin=s.id; persist(); renderShop(); }; }
+    else {
+      b.textContent=`👁 ${s.cost}`;
+      b.onclick=()=>{ if(save.views>=s.cost){ save.views-=s.cost; save.unlocked.push(s.id); save.skin=s.id; persist(); renderShop(); } else alert('Мало просмотров! Выполняй задания в заезде.'); };
+    }
+    el.appendChild(b); box.appendChild(el);
+  });
+}
+
+function applyPromo(){
+  const v = document.getElementById('promo-inp').value.trim().toUpperCase();
+  const msg = document.getElementById('promo-msg');
+  if(v==='#CREATE' || v==='CREATE'){
+    if(!save.unlocked.includes('freez')) save.unlocked.push('freez');
+    save.skin = 'freez'; persist();
+    msg.style.color='#7dd3fc'; msg.textContent='❄️ Скин FREEZ (M416 Ледник) разблокирован и надет!';
+  } else {
+    msg.style.color='#f87171'; msg.textContent='Неверный промокод!';
+  }
+}
+
+function startGame(){
+  document.getElementById('lobby').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  st.playing = true; resize();
+}
+function goLobby(){
+  st.playing = false; persist();
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+}
+
+function setSpeed(v){ st.targetSpeed = v; document.getElementById('spd-txt').textContent = Math.round(v)+' км/ч'; }
+function eBrake(){ st.targetSpeed = 0; document.getElementById('spd-rng').value=0; beep(180,0.6,'sawtooth',0.12); buzz([80,40,120]); }
+function toggleAuto(){ st.auto=!st.auto; document.getElementById('c-auto').textContent='Авто: '+(st.auto?'ВКЛ':'ВЫКЛ'); document.getElementById('c-auto').classList.toggle('on',st.auto); }
+function togglePov(){ st.pov=!st.pov; document.getElementById('c-pov').textContent='Вид: '+(st.pov?'От 1-го лица':'Со стороны'); document.getElementById('c-pov').classList.toggle('on',st.pov); }
+function nextFlt(){ st.filter=(st.filter+1)%FILTERS.length; document.getElementById('c-flt').textContent='Фильтр: '+FILTERS[st.filter]; }
+function toggleSlow(){ st.slow=!st.slow; document.getElementById('c-slw').classList.toggle('on',st.slow); }
+function toggleVib(){ st.vib=!st.vib; document.getElementById('btn-vib').textContent='📳 '+(st.vib?'ВКЛ':'ВЫКЛ'); }
+function togglePanel(){ document.getElementById('adv-settings').classList.toggle('hidden'); }
+function toggleFS(){ if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{}); else document.exitFullscreen().catch(()=>{}); }
+function snap(){ const a=document.createElement('a'); a.download='zacepery_700.png'; a.href=c.toDataURL(); a.click(); }
+
+function setChip(btn){ btn.parentElement.querySelectorAll('.chip').forEach(x=>{ if(x.onclick===btn.onclick) x.classList.remove('on'); }); }
+function setFPS(v,b){ st.fpsCap=v; [...b.parentElement.children].slice(0,3).forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
+function setQ(v,b){ st.qual=v; [...b.parentElement.children].slice(3,6).forEach(x=>x.classList.remove('on')); b.classList.add('on'); resize(); }
+function setW(v,b){ st.weather=v; [...b.parentElement.children].slice(6,11).forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
+function setT(v,b){ st.time=v; [...b.parentElement.children].slice(11,17).forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
+function setLoc(v,b){ st.loc=v; [...b.parentElement.children].slice(17,19).forEach(x=>x.classList.remove('on')); b.classList.add('on'); }
+
+function runCar(){
+  if(st.stam < 20) return;
+  st.stam -= 25; st.carIdx = (st.carIdx+1)%3;
+  if(st.guards>0) st.guardProg = Math.max(0, st.guardProg - 0.35);
+  buzz(30);
+}
+function fight(){
+  if(st.guards>0 && st.stam>=15){ st.stam-=15; st.guardProg=Math.max(0, st.guardProg-0.4); beep(120,0.15,'square',0.1); buzz(50); }
+}
+function gasEscape(){
+  st.targetSpeed = Math.max(st.targetSpeed, 320);
+  document.getElementById('spd-rng').value = st.targetSpeed;
+  if(st.guards>0){ st.guards=0; st.guardProg=0; st.heli=18; save.stats.escapes++; persist(); }
+  beep(260,0.3,'triangle',0.1); buzz(70);
+}
+
+const particles = [];
+function spawnSpark(x,y,col,vx,vy){
+  const maxP = st.qual===0?35:(st.qual===1?90:180);
+  if(particles.length < maxP) particles.push({x,y,vx,vy,col,life:1});
+}
+
+let bgScroll=0, lastTime=performance.now(), acc=0, fpsFrames=0, fpsTimer=0, shownFps=120;
+const STEP = 1/120;
+
+function update(dt){
+  if(!st.playing) return;
+  const ts = st.slow ? 0.35 : 1;
+  const d = dt * ts;
+
+  if(st.auto){
+    const t = performance.now()*0.0004;
+    st.targetSpeed = Math.sin(t)>0.7 ? 0 : Math.floor(350 + Math.sin(t*1.7)*340);
+    document.getElementById('spd-rng').value = st.targetSpeed;
+  }
+
+  const diff = st.targetSpeed - st.speed;
+  st.speed += diff * Math.min(1, d * (diff<0 ? 2.4 : 1.3));
+  if(Math.abs(st.speed)<0.5 && st.targetSpeed===0) st.speed=0;
+
+  const mps = st.speed / 3.6;
+  st.dist += mps * d;
+  bgScroll += mps * d * 18;
+
+  save.views += (st.speed * 0.04 + (st.speed>=250?8:0) + (st.tunnel>0?10:0)) * d;
+  save.stats.dist += mps * d;
+  if(st.speed > save.stats.maxSpd) save.stats.maxSpd = st.speed;
+
+  // Перегрев рельсов на 600-700 км/ч
+  if(st.speed >= 580) st.heat = Math.min(100, st.heat + (st.speed-570)*0.18*d);
+  else st.heat = Math.max(0, st.heat - 18*d);
+  st.stam = Math.min(100, st.stam + 9*d);
+
+  // Тоннели
+  if(st.speed > 40){
+    st.tunnelTimer -= d;
+    if(st.tunnelTimer <= 0 && st.tunnel <= 0){
+      st.tunnel = 4.5; st.tunnelTimer = 16 + Math.random()*10;
+      save.stats.tunnels++; beep(90,0.5,'sine',0.1);
+    }
+  }
+  if(st.tunnel > 0) st.tunnel -= d;
+
+  // Встречный поезд
+  if(st.speed > 60){
+    st.oncomingTimer -= d;
+    if(st.oncomingTimer <= 0 && st.oncoming <= 0){
+      st.oncoming = 2.2; st.oncomingTimer = 11 + Math.random()*9;
+      beep(340,0.4,'sawtooth',0.12); buzz(90);
+    }
+  }
+  const al = document.getElementById('alert');
+  if(st.oncoming > 0){
+    st.oncoming -= d;
+    al.classList.remove('hidden');
+    if(st.oncoming < 1.2 && st.oncoming > 0.7) st.shake = Math.max(st.shake, 14);
+  } else al.classList.add('hidden');
+
+  // Охранники при полной остановке
+  if(st.speed < 2){
+    if(st.guards === 0){ st.guards = 1; beep(620,0.12,'square',0.08); }
+    st.guardProg = Math.min(1, st.guardProg + 0.14*d);
+    document.getElementById('st-v').textContent = st.guardProg>0.7 ? 'Отбивается от охраны!' : 'Охрана лезет на крышу!';
+    document.getElementById('st-o').textContent = 'Снимает облаву!';
+  } else {
+    st.guards = 0; st.guardProg = 0;
+    const shaky = st.speed >= 250;
+    document.getElementById('st-v').textContent = shaky ? 'Держится (трясёт!)' : 'На крыше (держится)';
+    document.getElementById('st-o').textContent = shaky ? 'Снимает (трясёт!)' : 'На крыше (снимает)';
+  }
+
+  if(st.heli > 0) st.heli -= d;
+  if((st.weather==='storm'||st.weather==='rainstorm') && Math.random() < 0.4*d){
+    st.lightning = 0.22; beep(65,0.6,'sawtooth',0.14);
+  }
+  if(st.lightning > 0) st.lightning -= d;
+  if(Math.random() < 0.15*d) st.switchBump = 0.25;
+  if(st.switchBump > 0) st.switchBump -= d;
+
+  // Тряска от 250 км/ч и вибрация
+  const baseShake = st.speed >= 250 ? ((st.speed - 240) / 460) * 11 : 0;
+  st.shake = Math.max(baseShake, st.shake * 0.88, st.switchBump>0 ? 7 : 0);
+  if(st.speed >= 250 && Math.random() < 0.08) buzz(15);
+
+  if(windGain && actx) windGain.gain.setTargetAtTime(Math.min(0.22, st.speed/2500), actx.currentTime, 0.1);
+
+  // Частицы
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i]; p.x+=p.vx*d; p.y+=p.vy*d; p.life-=d*2.2;
+    if(p.life<=0) particles.splice(i,1);
+  }
+
+  document.getElementById('spd-txt').textContent = Math.round(st.speed)+' км/ч';
+  document.getElementById('g-views').textContent = Math.floor(save.views);
+  document.getElementById('b-heat').style.width = st.heat+'%';
+  document.getElementById('t-heat').textContent = 'Нагрев '+Math.round(st.heat)+'%';
+  document.getElementById('b-stam').style.width = st.stam+'%';
+  document.getElementById('t-stam').textContent = 'Силы '+Math.round(st.stam)+'%';
+}
+
+function getSky(){
+  if(st.tunnel > 0) return ['#030407','#090b10'];
+  const map = {
+    dawn:['#1e1b4b','#f97316'], morning:['#0284c7','#bae6fd'], day:['#0369a1','#7dd3fc'],
+    noon:['#0284c7','#e0f2fe'], evening:['#311042','#ea580c'], night:['#020617','#0f172a']
+  };
+  return map[st.time] || map.day;
+}
+
+function drawPerson(x, y, name, isOp, sk, shakeX, shakeY){
+  ctx.save();
+  ctx.translate(x + shakeX, y + shakeY);
+
+  // Особый неоновый/ледяной шлейф от 250 км/ч
+  if(st.speed >= 250){
+    const len = Math.min(260, (st.speed - 200) * 0.45);
+    const g = ctx.createLinearGradient(0, -10, -len, -10);
+    g.addColorStop(0, sk.glacier ? '#7dd3fc' : sk.trail);
+    g.addColorStop(0.5, sk.glacier ? 'rgba(2,132,199,0.5)' : 'rgba(255,255,255,0.12)');
+    g.addColorStop(1, 'transparent');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = sk.glacier ? 5*dpr : 3*dpr;
+    ctx.beginPath();
+    ctx.moveTo(-10*dpr, -12*dpr);
+    ctx.lineTo(-len*dpr, -14*dpr + Math.sin(performance.now()*0.03)*4*dpr);
+    ctx.stroke();
+    if(sk.glacier && Math.random()<0.6){
+      spawnSpark(-15*dpr + x, -12*dpr + y, '#bae6fd', -180 - Math.random()*120, (Math.random()-0.5)*50);
+    }
+  }
+
+  // Тело (лежит на крыше поезда)
+  const dir = isOp ? -1 : 1;
+  ctx.scale(dir, 1);
+
+  // Снайперская винтовка M416 "Ледник" за спиной для скина FREEZ
+  if(sk.glacier){
+    ctx.save();
+    ctx.translate(-4*dpr, -17*dpr);
+    ctx.rotate(-0.08);
+    // Корпус винтовки (бело-ледяной градиент)
+    const rg = ctx.createLinearGradient(-22*dpr,0,24*dpr,0);
+    rg.addColorStop(0,'#0284c7'); rg.addColorStop(0.5,'#e0f2fe'); rg.addColorStop(1,'#38bdf8');
+    ctx.fillStyle = rg;
+    ctx.fillRect(-18*dpr, -3*dpr, 34*dpr, 5*dpr);
+    // Ствол и глушитель
+    ctx.fillStyle = '#0369a1';
+    ctx.fillRect(16*dpr, -2*dpr, 14*dpr, 2.5*dpr);
+    // Оптический прицел
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(-4*dpr, -7*dpr, 12*dpr, 3*dpr);
+    // Ледяные кристаллы/шипы на корпусе
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.moveTo(-6*dpr,-3*dpr); ctx.lineTo(-2*dpr,-9*dpr); ctx.lineTo(2*dpr,-3*dpr);
+    ctx.moveTo(4*dpr,-3*dpr); ctx.lineTo(8*dpr,-8*dpr); ctx.lineTo(11*dpr,-3*dpr);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Ноги и туловище (лёжа)
+  ctx.fillStyle = sk.body;
+  ctx.beginPath();
+  ctx.roundRect(-24*dpr, -12*dpr, 36*dpr, 10*dpr, 4*dpr);
+  ctx.fill();
+  ctx.strokeStyle = sk.trim;
+  ctx.lineWidth = 1.5*dpr;
+  ctx.stroke();
+
+  // Ледяные узоры на одежде FREEZ
+  if(sk.glacier){
+    ctx.strokeStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.moveTo(-16*dpr,-10*dpr); ctx.lineTo(-10*dpr,-4*dpr); ctx.lineTo(-4*dpr,-10*dpr);
+    ctx.stroke();
+  }
+
+  // Руки (держатся за крышу или держат телефон)
+  ctx.fillStyle = sk.body;
+  if(isOp){
+    ctx.fillRect(8*dpr, -15*dpr, 10*dpr, 5*dpr);
+    ctx.fillStyle = '#38bdf8'; // экран телефона
+    ctx.fillRect(17*dpr, -18*dpr, 3*dpr, 7*dpr);
+  } else {
+    ctx.fillRect(8*dpr, -8*dpr, 13*dpr, 5*dpr);
+  }
+
+  // Голова в маске и кепке
+  ctx.fillStyle = sk.glacier ? '#0c4a6e' : '#090d16';
+  ctx.beginPath(); ctx.arc(13*dpr, -13*dpr, 6*dpr, 0, Math.PI*2); ctx.fill();
+  // Глаза
+  ctx.fillStyle = sk.eye;
+  ctx.fillRect(15*dpr, -14*dpr, 3*dpr, 2*dpr);
+  // Кепка
+  ctx.fillStyle = sk.cap;
+  ctx.fillRect(7*dpr, -19*dpr, 11*dpr, 4*dpr);
+  ctx.fillRect(13*dpr, -17*dpr, 9*dpr, 2*dpr);
+
+  ctx.scale(dir, 1);
+  // Никнейм
+  ctx.font = `bold ${11*dpr}px system-ui`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = sk.glacier ? '#bae6fd' : '#fff';
+  ctx.fillText(name, 0, -26*dpr);
+  ctx.restore();
+}
+
+function render(){
+  const sk = SKINS.find(s=>s.id===save.skin)||SKINS[0];
+  const sx = (Math.random()-0.5)*st.shake*dpr;
+  const sy = (Math.random()-0.5)*st.shake*dpr;
+
+  ctx.save();
+  // Небо
+  const [c1,c2] = getSky();
+  const skyG = ctx.createLinearGradient(0,0,0,H*0.75);
+  skyG.addColorStop(0,c1); skyG.addColorStop(1,c2);
+  ctx.fillStyle = skyG;
+  ctx.fillRect(0,0,W,H);
+
+  if(st.lightning > 0){
+    ctx.fillStyle = `rgba(255,255,255,${st.lightning*2.5})`;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // Тоннель (лампы на стене)
+  if(st.tunnel > 0){
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0,0,W,H*0.18);
+    const step = 160*dpr;
+    const off = -(bgScroll*1.5)%step;
+    for(let x=off; x<W; x+=step){
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(x, H*0.2, 24*dpr, 6*dpr);
+    }
+  } else {
+    // Деревья / фон локации
+    const treeCol = st.loc==='fear' ? '#1e1b4b' : '#064e3b';
+    const step = 90*dpr;
+    const off = -(bgScroll*0.7)%step;
+    ctx.fillStyle = treeCol;
+    for(let x=off-step; x<W+step; x+=step){
+      ctx.beginPath();
+      ctx.moveTo(x, H*0.74);
+      ctx.lineTo(x+35*dpr, H*(st.loc==='fear'?0.32:0.42));
+      ctx.lineTo(x+70*dpr, H*0.74);
+      ctx.fill();
+    }
+    // Смерч в локации Страх венсуса при грозе
+    if(st.loc==='fear' && (st.weather==='storm'||st.weather==='rainstorm')){
+      const tx = W*0.8 + Math.sin(performance.now()*0.002)*30*dpr;
+      ctx.fillStyle = 'rgba(148,163,184,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(tx-45*dpr, H*0.1); ctx.lineTo(tx+45*dpr, H*0.1);
+      ctx.lineTo(tx+8*dpr, H*0.74); ctx.lineTo(tx-8*dpr, H*0.74);
+      ctx.fill();
+    }
+  }
+
+  // Полицейский вертолёт
+  if(st.heli > 0){
+    const hx = W*0.25 + Math.sin(performance.now()*0.003)*40*dpr;
+    const hy = H*0.22;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(hx-25*dpr, hy-10*dpr, 50*dpr, 18*dpr);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(hx-40*dpr, hy-14*dpr, 80*dpr, 3*dpr);
+    // Прожектор
+    ctx.fillStyle = 'rgba(254,240,138,0.18)';
+    ctx.beginPath();
+    ctx.moveTo(hx, hy+8*dpr); ctx.lineTo(hx-50*dpr, H*0.65); ctx.lineTo(hx+70*dpr, H*0.65);
+    ctx.fill();
+  }
+
+  // Рельсы и насыпь
+  ctx.fillStyle = '#18181b';
+  ctx.fillRect(0, H*0.74, W, H*0.26);
+  ctx.fillStyle = st.heat>50 ? `rgb(${150+st.heat},60,40)` : '#71717a';
+  ctx.fillRect(0, H*0.75, W, 4*dpr);
+
+  if(st.pov){
+    // Вид от 1-го лица (от Оператора с крыши)
+    const roofY = H*0.68 + sy;
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(W*0.15+sx, H); ctx.lineTo(W*0.38+sx, roofY);
+    ctx.lineTo(W*0.62+sx, roofY); ctx.lineTo(W*0.85+sx, H);
+    ctx.fill();
+    // Венсус впереди на крыше
+    drawPerson(W*0.5, roofY + 18*dpr, 'венсус', false, sk, sx*1.3, sy*1.3);
+    // Рамка камеры смартфона
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2*dpr;
+    ctx.strokeRect(16*dpr, 16*dpr, W-32*dpr, H-32*dpr);
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(34*dpr, 34*dpr, 5*dpr, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `bold ${12*dpr}px monospace`; ctx.fillText('REC • 120FPS', 46*dpr, 38*dpr);
+  } else {
+    // Вид сбоку: длинный состав из 3 вагонов
+    const roofY = H*0.54 + sy;
+    const carW = W*0.42;
+    const offset = (st.carIdx - 1) * (-carW * 0.45);
+    for(let i=0;i<3;i++){
+      const cx = W*0.08 + i*(carW + 10*dpr) + offset + sx;
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.roundRect(cx, roofY, carW, H*0.20, 8*dpr); ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2*dpr;
+      ctx.beginPath(); ctx.moveTo(cx, roofY+22*dpr); ctx.lineTo(cx+carW, roofY+22*dpr); ctx.stroke();
+      // Окна
+      ctx.fillStyle = st.time==='night'||st.tunnel>0 ? '#fef08a' : '#0f172a';
+      for(let w=16*dpr; w<carW-30*dpr; w+=36*dpr){
+        ctx.fillRect(cx+w, roofY+30*dpr, 22*dpr, 16*dpr);
+      }
+      // Колёса и искры при перегреве или торможении
+      if(st.heat>65 || (st.targetSpeed===0 && st.speed>30)){
+        spawnSpark(cx+carW*0.5, H*0.74, '#f97316', -150-Math.random()*150, -30-Math.random()*60);
+      }
+    }
+
+    // Пантограф и искры
+    const px = W*0.48 + sx;
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.5*dpr;
+    ctx.beginPath(); ctx.moveTo(px-15*dpr, roofY); ctx.lineTo(px, roofY-22*dpr); ctx.lineTo(px+15*dpr, roofY); ctx.stroke();
+    if(st.speed > 180 && Math.random() < 0.35){
+      spawnSpark(px, roofY-22*dpr, '#38bdf8', -120-Math.random()*180, (Math.random()-0.5)*80);
+    }
+
+    // Венсус и Оператор лежат на крыше
+    drawPerson(W*0.56, roofY, 'венсус', false, sk, sx*1.2, sy*1.2);
+    drawPerson(W*0.36, roofY, 'оператор', true, sk, sx*1.2, sy*1.2);
+
+    // Охранники при остановке
+    if(st.guards > 0){
+      const gx = W*0.18 + st.guardProg * (W*0.14);
+      const gy = H*0.74 - st.guardProg * (H*0.20);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(gx, gy-22*dpr, 10*dpr, 22*dpr);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(gx+12*dpr, gy-16*dpr, 4*dpr, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // Встречный поезд
+  if(st.oncoming > 0 && st.oncoming < 1.5){
+    const ox = W - ((1.5 - st.oncoming)/1.5) * (W*1.8);
+    ctx.fillStyle = 'rgba(15,23,42,0.92)';
+    ctx.fillRect(ox, H*0.56, W*0.7, H*0.21);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.arc(ox+10*dpr, H*0.66, 12*dpr, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Частицы
+  for(const p of particles){
+    ctx.fillStyle = p.col;
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillRect(p.x, p.y, 3*dpr, 3*dpr);
+  }
+  ctx.globalAlpha = 1;
+
+  // Дождь
+  if(st.weather==='rain' || st.weather==='rainstorm'){
+    ctx.strokeStyle = 'rgba(186,230,253,0.45)'; ctx.lineWidth = 1.2*dpr;
+    ctx.beginPath();
+    const cnt = st.qual===0?25:(st.qual===1?55:95);
+    for(let i=0;i<cnt;i++){
+      const rx = (i*73 + performance.now()*0.9)%W;
+      const ry = (i*41 + performance.now()*1.4)%H;
+      ctx.moveTo(rx,ry); ctx.lineTo(rx-12*dpr, ry+18*dpr);
+    }
+    ctx.stroke();
+  }
+
+  // Фильтры камеры
+  if(st.filter===1){ // VHS
+    ctx.fillStyle = 'rgba(255,0,128,0.06)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for(let y=0;y<H;y+=4*dpr) ctx.fillRect(0,y,W,1.5*dpr);
+  } else if(st.filter===2){ // Ночное
+    ctx.fillStyle = 'rgba(34,197,94,0.22)'; ctx.fillRect(0,0,W,H);
+  } else if(st.filter===3){ // Рыбий глаз виньетка
+    const vg = ctx.createRadialGradient(W/2,H/2,W*0.25,W/2,H/2,W*0.65);
+    vg.addColorStop(0,'transparent'); vg.addColorStop(1,'rgba(0,0,0,0.75)');
+    ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+  }
+
+  ctx.restore();
+}
+
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastTime)/1000);
+  lastTime = now;
+
+  if(st.fpsCap > 0){
+    acc += dt;
+    const minFrame = 1 / st.fpsCap;
+    if(acc < minFrame * 0.92) return;
+    while(acc >= STEP){ update(STEP); acc -= STEP; }
+  } else {
+    acc += dt;
+    while(acc >= STEP){ update(STEP); acc -= STEP; }
+  }
+
+  if(st.playing) render();
+
+  fpsFrames++; fpsTimer += dt;
+  if(fpsTimer >= 0.5){
+    shownFps = Math.round(fpsFrames / fpsTimer);
+    document.getElementById('fps-lbl').textContent = shownFps + ' FPS';
+    fpsFrames = 0; fpsTimer = 0;
+  }
+}
+
+updUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
