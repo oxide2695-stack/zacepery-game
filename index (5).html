@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="screen-orientation" content="landscape">
+<meta name="theme-color" content="#0a0a0f">
+<title>Зацеперы 700 — 3D 120 FPS</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0a0f;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+#app{display:flex;flex-direction:row;width:100%;height:100%}
+#stage-wrap{position:relative;flex:1;height:100%;background:#111827;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#hud-top{position:absolute;top:6px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
+.pill{background:rgba(10,12,20,.72);border:1px solid rgba(255,255,255,.15);padding:3px 8px;border-radius:12px;display:inline-flex;align-items:center;gap:5px}
+#bars{position:absolute;bottom:6px;left:8px;right:8px;display:flex;gap:8px;pointer-events:none}
+.bar-box{flex:1;background:rgba(10,12,20,.75);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:3px 6px;font-size:10px}
+.bar-track{height:5px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden;margin-top:2px}
+.bar-fill{height:100%;width:0%;transition:width .1s}
+#alert-banner{position:absolute;top:34px;left:50%;transform:translateX(-50%);background:rgba(220,38,38,.9);padding:4px 12px;border-radius:12px;font-size:12px;font-weight:800;display:none;white-space:nowrap;box-shadow:0 0 12px rgba(220,38,38,.6)}
+#panel{width:230px;height:100%;background:#12151f;border-left:1px solid #252a3a;padding:6px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;overflow-y:auto}
+.row{display:flex;gap:4px;align-items:center}
+.btn{flex:1;background:#1e2436;color:#fff;border:1px solid #313a54;border-radius:7px;padding:6px 4px;font-size:11px;font-weight:700;cursor:pointer;text-align:center;active:transform:scale(.97)}
+.btn:active{background:#2d3650}
+.btn-red{background:#991b1b;border-color:#dc2626}
+.btn-green{background:#166534;border-color:#22c55e}
+.btn-blue{background:#1d4ed8;border-color:#3b82f6}
+input[type=range]{width:100%;accent-color:#38bdf8;height:20px}
+.speed-box{background:#181c29;border:1px solid #283044;border-radius:8px;padding:5px 7px}
+.speed-val{font-size:16px;font-weight:900;color:#38bdf8}
+#options-drawer{display:none;background:#181c29;border:1px solid #2e3750;border-radius:8px;padding:5px;flex-direction:column;gap:4px}
+#options-drawer.open{display:flex}
+.modal{position:fixed;inset:0;background:rgba(6,8,14,.92);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
+.modal.hidden{display:none}
+.card-box{background:#151926;border:1px solid #2b334a;border-radius:14px;padding:14px;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.skin-cell{background:#1c2233;border:2px solid #334155;border-radius:10px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.skin-cell.active{border-color:#22c55e;box-shadow:0 0 10px rgba(34,197,94,.35)}
+.rar-common{border-color:#64748b}.rar-rare{border-color:#3b82f6}.rar-epic{border-color:#a855f7}.rar-legend{border-color:#f97316}.rar-mythic{border-color:#10b981}.rar-excl{border-color:#38bdf8}
+.quest-item{background:#1c2233;border:1px solid #2e3852;border-radius:9px;padding:7px;margin-top:6px;text-align:left;font-size:12px}
+@media (orientation:portrait){
+  #rotate-hint{display:flex !important}
+}
+#rotate-hint{display:none;position:fixed;inset:0;background:#0a0a0f;z-index:99;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:12px}
+</style>
+</head>
+<body>
+
+<div id="rotate-hint">
+  <div style="font-size:44px">📱🔄</div>
+  <div style="font-size:18px;font-weight:800">Поверни телефон горизонтально</div>
+  <div style="font-size:13px;color:#94a3b8">Игра оптимизирована под широкий 3D-экран</div>
+  <button class="btn btn-blue" style="max-width:200px;padding:10px" onclick="forceLandscape()">Играть всё равно</button>
+</div>
+
+<div id="app">
+  <div id="stage-wrap">
+    <canvas id="game"></canvas>
+    <div id="hud-top">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="pill" id="fps-pill">120 FPS</span>
+        <span class="pill">👁 <span id="views-hud">0</span></span>
+        <span class="pill">🕒 <span id="clock-hud">12:00</span></span>
+        <span class="pill">🚃 <span id="wagon-hud">1/5</span></span>
+      </div>
+      <div style="display:flex;gap:6px">
+        <span class="pill" id="weather-hud">☀ Ясно</span>
+      </div>
+    </div>
+    <div id="alert-banner">⚠ ТРЕВОГА! ОХРАНА ОСТАНАВЛИВАЕТ ПОЕЗД!</div>
+    <div id="bars">
+      <div class="bar-box">
+        <div style="display:flex;justify-content:space-between"><span>⚡ Срыв Венсуса</span><span id="slip-txt">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="slip-bar" style="background:#f59e0b"></div></div>
+      </div>
+      <div class="bar-box">
+        <div style="display:flex;justify-content:space-between"><span>🚨 Пойманность</span><span id="caught-txt">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="caught-bar" style="background:#ef4444"></div></div>
+      </div>
+      <div class="bar-box">
+        <div style="display:flex;justify-content:space-between"><span>🔥 Рельсы</span><span id="heat-txt">0%</span></div>
+        <div class="bar-track"><div class="bar-fill" id="heat-bar" style="background:#f97316"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div class="speed-box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="speed-val"><span id="spd-txt">0</span> км/ч</span>
+        <button class="btn btn-red" style="max-width:65px;padding:4px" onclick="emergencyStop()">СТОП</button>
+      </div>
+      <input type="range" id="throttle" min="0" max="700" value="0" oninput="setTargetSpeed(this.value)">
+    </div>
+
+    <div class="row">
+      <button class="btn" onclick="cyclePose()">🧍 <span id="pose-lbl">Лёжа</span></button>
+      <button class="btn" onclick="nextWagon()">🏃 Вагон</button>
+    </div>
+
+    <div class="row">
+      <button class="btn btn-red" onclick="fightGuard()">👊 Отбить</button>
+      <button class="btn" onclick="toggleCam()">🎥 <span id="cam-lbl">3D</span></button>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="auto-btn" onclick="toggleAuto()">🤖 Авто</button>
+      <button class="btn" onclick="toggleOptions()">⚙ Опции</button>
+      <button class="btn" onclick="openLobby()">🏠</button>
+    </div>
+
+    <div id="options-drawer">
+      <div class="row">
+        <button class="btn" onclick="cycleLoc()">🗺 <span id="loc-lbl">Лес</span></button>
+        <button class="btn" onclick="cycleWeather()">🌦 Погода</button>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="cycleFilter()">🎞 Фильтр</button>
+        <button class="btn" id="vib-btn" onclick="toggleVib()">📳 Вибро</button>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="cycleQuality()">⚡ <span id="qual-lbl">Авто-FPS</span></button>
+        <button class="btn" onclick="forceLandscape()">⛶ Экран</button>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;padding:0 2px">
+      <span>Падения: <b id="falls-txt" style="color:#fff">0</b></span>
+      <span>Силы: <b id="stam-txt" style="color:#38bdf8">100%</b></span>
+    </div>
+  </div>
+</div>
+
+<!-- ЛОББИ -->
+<div class="modal" id="lobby-modal">
+  <div class="card-box">
+    <h2 id="game-title" style="font-size:22px;letter-spacing:1px;cursor:pointer" onclick="secretTap()">ЗАЦЕПЕРЫ 700</h2>
+    <div style="font-size:12px;color:#94a3b8;margin:4px 0">3D Изометрия • 120 FPS • Просмотры: <b id="lobby-views" style="color:#38bdf8">0</b> 👁</div>
+    <div style="font-size:12px;margin-bottom:10px">Облик: <b id="cur-skin-name" style="color:#22c55e">Чёрный стелс</b></div>
+    <button class="btn btn-green" style="width:100%;padding:10px;font-size:14px;margin-bottom:8px" onclick="startGame()">▶ НАЧАТЬ ЗАЕЗД</button>
+    <div class="row">
+      <button class="btn btn-blue" onclick="openModal('quests-modal')">📋 Задания</button>
+      <button class="btn" onclick="openModal('shop-modal')">🛒 Магазин</button>
+      <button class="btn" onclick="openModal('inv-modal')">🎒 Инвентарь</button>
+    </div>
+  </div>
+</div>
+
+<!-- ЗАДАНИЯ -->
+<div class="modal hidden" id="quests-modal">
+  <div class="card-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>📋 Задания</h3>
+      <button class="btn" style="max-width:40px" onclick="closeModals()">✕</button>
+    </div>
+    <div id="quests-list"></div>
+  </div>
+</div>
+
+<!-- МАГАЗИН -->
+<div class="modal hidden" id="shop-modal">
+  <div class="card-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>🛒 Магазин (<span id="shop-views">0</span> 👁)</h3>
+      <button class="btn" style="max-width:40px" onclick="closeModals()">✕</button>
+    </div>
+    <div class="grid" id="shop-grid"></div>
+  </div>
+</div>
+
+<!-- ИНВЕНТАРЬ -->
+<div class="modal hidden" id="inv-modal">
+  <div class="card-box">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>🎒 Инвентарь</h3>
+      <button class="btn" style="max-width:40px" onclick="closeModals()">✕</button>
+    </div>
+    <div class="grid" id="inv-grid"></div>
+  </div>
+</div>
+
+<!-- КОНЕЦ ИГРЫ -->
+<div class="modal hidden" id="gameover-modal">
+  <div class="card-box">
+    <h2 style="color:#ef4444;margin-bottom:6px">🚨 ВАС ПОЙМАЛА ОХРАНА!</h2>
+    <p style="font-size:13px;color:#cbd5e1;margin-bottom:12px">Шкала пойманности достигла 100%. В следующий раз вставайте и отбивайтесь вовремя!</p>
+    <button class="btn btn-green" style="width:100%;padding:10px" onclick="restartRun()">🔄 Новый заезд</button>
+    <button class="btn" style="width:100%;padding:8px;margin-top:6px" onclick="openLobby()">🏠 В лобби</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const SKINS = [
+  {id:'stealth', name:'Чёрный стелс', rar:'Обычный', rcls:'rar-common', price:0, body:'#18181b', accent:'#3f3f46', trail:null},
+  {id:'ghost', name:'Призрак', rar:'Редкий', rcls:'rar-rare', price:500, body:'#cbd5e1', accent:'#94a3b8', trail:'#e2e8f0'},
+  {id:'cyber', name:'Киберпанк', rar:'Эпический', rcls:'rar-epic', price:1500, body:'#1e1b4b', accent:'#ec4899', trail:'#06b6d4'},
+  {id:'gold', name:'Золотой VIP', rar:'Легендарный', rcls:'rar-legend', price:3500, body:'#1c1917', accent:'#eab308', trail:'#facc15'},
+  {id:'fire', name:'Огненный', rar:'Легендарный', rcls:'rar-legend', price:-1, body:'#7f1d1d', accent:'#f97316', trail:'#ef4444'},
+  {id:'freez', name:'FREEZ', rar:'Эксклюзив', rcls:'rar-excl', price:-2, body:'#e0f2fe', accent:'#0284c7', trail:'#38bdf8', sniper:true},
+  {id:'oxide', name:'OXIDE ⚡', rar:'Мифический', rcls:'rar-mythic', price:-2, body:'#090d16', accent:'#10b981', trail:'#34d399', lightning:true}
+];
+
+let save = {
+  views: 0,
+  owned: ['stealth'],
+  equipped: 'stealth',
+  qDist: 0,
+  qStand500: 0,
+  qGuards: 0,
+  qClaimed: []
+};
+
+try {
+  const s = JSON.parse(localStorage.getItem('zac700_save'));
+  if (s && Array.isArray(s.owned)) save = Object.assign(save, s);
+} catch(e){}
+
+function persist(){
+  try { localStorage.setItem('zac700_save', JSON.stringify(save)); } catch(e){}
+}
+
+let state = {
+  running: false,
+  speed: 0,
+  targetSpeed: 0,
+  dist: 0,
+  timeMinutes: 12 * 60, // 12:00
+  poseIdx: 0, // 0:Лёжа, 1:Четвереньки, 2:Сидя, 3:Стоя
+  poses: ['Лёжа','На четвереньках','Сидя','Стоя'],
+  wagon: 0, // 0..4
+  stamina: 100,
+  slip: 0,
+  caught: 0,
+  heat: 0,
+  falls: 0,
+  vensFallenTimer: 0,
+  camMode: 0, // 0:3D бок, 1:1-е лицо
+  autoPilot: false,
+  vib: true,
+  locIdx: 0, // 0:Лес, 1:Зимний перевал
+  locs: ['Опасный лес','Зимний перевал'],
+  weatherIdx: 0, // 0:Ясно, 1:Дождь, 2:Гроза, 3:Снег
+  weathers: ['☀ Ясно','🌧 Дождь','⚡ Гроза','❄ Снег'],
+  filterIdx: 0,
+  filters: ['Нет','VHS','Ночное','Рыбий глаз'],
+  qualIdx: 0,
+  quals: ['Авто-FPS','60 FPS','120 FPS'],
+  inTunnel: false,
+  tunnelTimer: 45,
+  oncomingX: -9999,
+  oncomingTimer: 18,
+  guardActive: false,
+  guardX: 0,
+  guardForcedStop: false,
+  guardCooldown: 25,
+  heliActive: false,
+  heliX: 0,
+  heliTimer: 35,
+  sparks: [],
+  drops: []
+};
+
+function forceLandscape(){
+  document.getElementById('rotate-hint').style.display = 'none';
+  try {
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{});
+  } catch(e){}
+}
+
+function vibrate(ms){
+  if (state.vib && navigator.vibrate) {
+    try { navigator.vibrate(ms); } catch(e){}
+  }
+}
+
+let tapCount = 0, tapTimer = null;
+function secretTap(){
+  tapCount++;
+  clearTimeout(tapTimer);
+  tapTimer = setTimeout(()=>{ tapCount = 0; }, 1200);
+  if (tapCount >= 3){
+    tapCount = 0;
+    const code = prompt('Введите секретный код:');
+    if (!code) return;
+    const c = code.trim().toUpperCase();
+    if (c === '#CREATE'){
+      if (!save.owned.includes('freez')) save.owned.push('freez');
+      save.equipped = 'freez';
+      persist(); updateLobbyUI();
+      alert('❄ Скин FREEZ (M416 Ледник) разблокирован и надет!');
+    } else if (c === '#OXIDE700'){
+      if (!save.owned.includes('oxide')) save.owned.push('oxide');
+      save.equipped = 'oxide';
+      persist(); updateLobbyUI();
+      alert('⚡ Мифический скин OXIDE разблокирован и надет!');
+    } else {
+      alert('Неверный код');
+    }
+  }
+}
+
+function setTargetSpeed(v){
+  state.targetSpeed = Number(v);
+  document.getElementById('throttle').value = state.targetSpeed;
+}
+
+function emergencyStop(){
+  state.targetSpeed = 0;
+  document.getElementById('throttle').value = 0;
+  vibrate([40,30,60]);
+}
+
+function cyclePose(){
+  state.poseIdx = (state.poseIdx + 1) % state.poses.length;
+  document.getElementById('pose-lbl').textContent = state.poses[state.poseIdx];
+}
+
+function nextWagon(){
+  if (state.stamina < 20) return;
+  state.stamina -= 20;
+  state.wagon = (state.wagon + 1) % 5;
+  document.getElementById('wagon-hud').textContent = (state.wagon + 1) + '/5';
+  if (state.guardActive) state.guardX -= 140;
+  vibrate(25);
+}
+
+function fightGuard(){
+  if (!state.guardActive) return;
+  if (state.poseIdx !== 3){
+    showBanner('⚠ ВСТАНЬТЕ (Поза: Стоя), ЧТОБЫ ОТБИТЬ ОХРАННИКА!');
+    vibrate(60);
+    return;
+  }
+  state.guardActive = false;
+  state.guardForcedStop = false;
+  state.caught = Math.max(0, state.caught - 35);
+  state.guardCooldown = 28;
+  save.qGuards++;
+  save.views += 120;
+  persist();
+  hideBanner();
+  vibrate([30,40,30]);
+}
+
+function toggleCam(){
+  state.camMode = 1 - state.camMode;
+  document.getElementById('cam-lbl').textContent = state.camMode === 0 ? '3D' : '1-е лицо';
+}
+
+function toggleAuto(){
+  state.autoPilot = !state.autoPilot;
+  document.getElementById('auto-btn').classList.toggle('btn-green', state.autoPilot);
+}
+
+function toggleOptions(){
+  document.getElementById('options-drawer').classList.toggle('open');
+}
+
+function cycleLoc(){
+  state.locIdx = (state.locIdx + 1) % state.locs.length;
+  document.getElementById('loc-lbl').textContent = state.locIdx === 0 ? 'Лес' : 'Зима';
+  if (state.locIdx === 1) state.weatherIdx = 3;
+  document.getElementById('weather-hud').textContent = state.weathers[state.weatherIdx];
+}
+
+function cycleWeather(){
+  state.weatherIdx = (state.weatherIdx + 1) % state.weathers.length;
+  document.getElementById('weather-hud').textContent = state.weathers[state.weatherIdx];
+}
+
+function cycleFilter(){
+  state.filterIdx = (state.filterIdx + 1) % state.filters.length;
+}
+
+function toggleVib(){
+  state.vib = !state.vib;
+  document.getElementById('vib-btn').style.opacity = state.vib ? '1' : '0.5';
+}
+
+function cycleQuality(){
+  state.qualIdx = (state.qualIdx + 1) % state.quals.length;
+  document.getElementById('qual-lbl').textContent = state.quals[state.qualIdx];
+}
+
+function showBanner(txt){
+  const b = document.getElementById('alert-banner');
+  b.textContent = txt;
+  b.style.display = 'block';
+}
+function hideBanner(){
+  document.getElementById('alert-banner').style.display = 'none';
+}
+
+function openLobby(){
+  state.running = false;
+  closeModals();
+  updateLobbyUI();
+  document.getElementById('lobby-modal').classList.remove('hidden');
+}
+
+function closeModals(){
+  ['lobby-modal','quests-modal','shop-modal','inv-modal','gameover-modal'].forEach(id=>{
+    document.getElementById(id).classList.add('hidden');
+  });
+}
+
+function openModal(id){
+  closeModals();
+  if (id === 'quests-modal') renderQuests();
+  if (id === 'shop-modal') renderShop();
+  if (id === 'inv-modal') renderInv();
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function startGame(){
+  closeModals();
+  state.running = true;
+}
+
+function restartRun(){
+  state.speed = 0;
+  state.targetSpeed = 120;
+  document.getElementById('throttle').value = 120;
+  state.caught = 0;
+  state.slip = 0;
+  state.heat = 0;
+  state.guardActive = false;
+  state.guardForcedStop = false;
+  state.vensFallenTimer = 0;
+  hideBanner();
+  startGame();
+}
+
+function updateLobbyUI(){
+  document.getElementById('lobby-views').textContent = Math.floor(save.views);
+  document.getElementById('shop-views').textContent = Math.floor(save.views);
+  const sk = SKINS.find(x=>x.id===save.equipped) || SKINS[0];
+  document.getElementById('cur-skin-name').textContent = sk.name + ' (' + sk.rar + ')';
+}
+
+function renderQuests(){
+  const list = [
+    {id:'q1', title:'Проехать 5 км на крыше', cur:Math.floor(save.qDist), max:5000, rew:'400 👁', rewardFn:()=>{save.views+=400;}},
+    {id:'q2', title:'Отбить 3 охранников стоя', cur:save.qGuards, max:3, rew:'800 👁', rewardFn:()=>{save.views+=800;}},
+    {id:'q3', title:'Продержаться 20 сек на 500+ км/ч стоя', cur:Math.floor(save.qStand500), max:20, rew:'🔥 Скин Огненный (Легенд.)', rewardFn:()=>{if(!save.owned.includes('fire'))save.owned.push('fire');save.equipped='fire';}}
+  ];
+  const box = document.getElementById('quests-list');
+  box.innerHTML = '';
+  list.forEach(q=>{
+    const done = q.cur >= q.max;
+    const claimed = save.qClaimed.includes(q.id);
+    const el = document.createElement('div');
+    el.className = 'quest-item';
+    el.innerHTML = `
+      <div style="display:flex;justify-content:space-between;font-weight:700"><span>${q.title}</span><span>${Math.min(q.cur,q.max)}/${q.max}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px">
+        <span style="color:#facc15;font-size:11px">Награда: ${q.rew}</span>
+        <button class="btn ${done && !claimed ? 'btn-green' : ''}" style="max-width:100px;padding:4px" ${!done || claimed ? 'disabled' : ''}>${claimed ? 'Получено' : (done ? 'Забрать' : 'В процессе')}</button>
+      </div>`;
+    if (done && !claimed){
+      el.querySelector('button').onclick = ()=>{
+        save.qClaimed.push(q.id);
+        q.rewardFn();
+        persist();
+        renderQuests();
+        updateLobbyUI();
+      };
+    }
+    box.appendChild(el);
+  });
+}
+
+function drawSkinPreview(cvs, sk){
+  const c = cvs.getContext('2d');
+  c.clearRect(0,0,64,64);
+  if (sk.trail){
+    c.fillStyle = sk.trail;
+    c.globalAlpha = 0.28;
+    c.beginPath(); c.arc(32,34,24,0,Math.PI*2); c.fill();
+    c.globalAlpha = 1;
+  }
+  // 3D фигурка превью
+  c.fillStyle = sk.body;
+  c.fillRect(22,26,20,24);
+  c.fillStyle = sk.accent;
+  c.fillRect(22,26,6,24);
+  // голова и кепка
+  c.fillStyle = '#0f172a';
+  c.fillRect(24,12,16,13);
+  c.fillStyle = sk.accent;
+  c.fillRect(23,10,18,4);
+  c.fillRect(35,12,9,2);
+  // глаза
+  c.fillStyle = sk.trail || '#38bdf8';
+  c.fillRect(33,16,5,2);
+  if (sk.sniper){
+    c.strokeStyle = '#38bdf8'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(16,44); c.lineTo(46,16); c.stroke();
+  }
+}
+
+function renderShop(){
+  const grid = document.getElementById('shop-grid');
+  grid.innerHTML = '';
+  SKINS.filter(s=>s.price >= 0).forEach(sk=>{
+    const owned = save.owned.includes(sk.id);
+    const cell = document.createElement('div');
+    cell.className = 'skin-cell ' + sk.rcls + (save.equipped===sk.id?' active':'');
+    const cvs = document.createElement('canvas');
+    cvs.width = 64; cvs.height = 64;
+    drawSkinPreview(cvs, sk);
+    cell.appendChild(cvs);
+    const info = document.createElement('div');
+    info.innerHTML = `<div style="font-size:11px;font-weight:800">${sk.name}</div><div style="font-size:10px;color:#94a3b8">${sk.rar}</div><div style="font-size:11px;color:#38bdf8;margin-top:2px">${owned ? (save.equipped===sk.id?'Надето':'Куплено') : sk.price+' 👁'}</div>`;
+    cell.appendChild(info);
+    cell.onclick = ()=>{
+      if (owned){
+        save.equipped = sk.id;
+      } else if (save.views >= sk.price){
+        save.views -= sk.price;
+        save.owned.push(sk.id);
+        save.equipped = sk.id;
+      } else {
+        alert('Недостаточно просмотров!');
+        return;
+      }
+      persist(); renderShop(); updateLobbyUI();
+    };
+    grid.appendChild(cell);
+  });
+}
+
+function renderInv(){
+  const grid = document.getElementById('inv-grid');
+  grid.innerHTML = '';
+  SKINS.filter(s=>save.owned.includes(s.id)).forEach(sk=>{
+    const cell = document.createElement('div');
+    cell.className = 'skin-cell ' + sk.rcls + (save.equipped===sk.id?' active':'');
+    const cvs = document.createElement('canvas');
+    cvs.width = 64; cvs.height = 64;
+    drawSkinPreview(cvs, sk);
+    cell.appendChild(cvs);
+    const info = document.createElement('div');
+    info.innerHTML = `<div style="font-size:11px;font-weight:800">${sk.name}</div><div style="font-size:10px;color:#94a3b8">${sk.rar}</div><div style="font-size:11px;color:#22c55e;margin-top:2px">${save.equipped===sk.id?'✓ Активен':'Надеть'}</div>`;
+    cell.appendChild(info);
+    cell.onclick = ()=>{
+      save.equipped = sk.id;
+      persist(); renderInv(); updateLobbyUI();
+    };
+    grid.appendChild(cell);
+  });
+}
+
+// Инициализация частиц
+for(let i=0;i<70;i++){
+  state.drops.push({x:Math.random()*1000, y:Math.random()*600, s:4+Math.random()*6});
+}
+
+let lastTime = performance.now(), fpsFrames = 0, fpsTimer = 0;
+
+function resize(){
+  const wrap = document.getElementById('stage-wrap');
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = wrap.clientWidth * dpr;
+  canvas.height = wrap.clientHeight * dpr;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function isNight(){
+  const h = (state.timeMinutes / 60) % 24;
+  return h >= 20 || h < 5.5 || state.inTunnel;
+}
+
+function update(dt){
+  if (!state.running) return;
+
+  // Время суток течёт по секундам (1 сек = 4 игровые минуты)
+  state.timeMinutes = (state.timeMinutes + dt * 4) % (24 * 60);
+  const hh = String(Math.floor(state.timeMinutes / 60)).padStart(2,'0');
+  const mm = String(Math.floor(state.timeMinutes % 60)).padStart(2,'0');
+  document.getElementById('clock-hud').textContent = hh + ':' + mm;
+
+  // Автопилот
+  if (state.autoPilot){
+    if (state.guardActive && state.poseIdx !== 3) cyclePose();
+    else if (state.guardActive && state.poseIdx === 3) fightGuard();
+    else if (state.targetSpeed < 420) setTargetSpeed(450);
+  }
+
+  // Если охрана остановила поезд
+  if (state.guardForcedStop){
+    state.targetSpeed = 0;
+    document.getElementById('throttle').value = 0;
+  }
+
+  // Разгон / торможение
+  const accel = state.targetSpeed > state.speed ? 65 : 110;
+  if (state.speed < state.targetSpeed) state.speed = Math.min(state.targetSpeed, state.speed + accel * dt);
+  else if (state.speed > state.targetSpeed) state.speed = Math.max(state.targetSpeed, state.speed - accel * dt);
+
+  const mps = state.speed / 3.6;
+  state.dist += mps * dt;
+  save.qDist += mps * dt;
+
+  // Просмотры
+  if (state.speed > 40){
+    const mult = 1 + state.poseIdx * 0.4 + (state.speed > 250 ? 1.2 : 0);
+    save.views += (state.speed / 120) * mult * dt;
+  }
+
+  // Квест: 20 сек на 500+ км/ч стоя
+  if (state.speed >= 500 && state.poseIdx === 3 && state.vensFallenTimer <= 0){
+    save.qStand500 += dt;
+  }
+
+  // Восстановление стамины
+  state.stamina = Math.min(100, state.stamina + 8 * dt);
+
+  // Нагрев рельсов на 600-700 км/ч
+  if (state.speed > 580) state.heat = Math.min(100, state.heat + (state.speed - 580) * 0.12 * dt);
+  else state.heat = Math.max(0, state.heat - 10 * dt);
+
+  // Риск срыва только у Венсуса
+  const poseRisk = [0.05, 0.25, 0.55, 1.0][state.poseIdx];
+  const iceMult = state.locIdx === 1 ? 1.25 : 1.0;
+  const targetSlip = Math.min(100, Math.max(0, ((state.speed - 140) / 5.6) * poseRisk * iceMult));
+  state.slip += (targetSlip - state.slip) * Math.min(1, dt * 3);
+
+  if (state.vensFallenTimer > 0){
+    state.vensFallenTimer -= dt;
+  } else if (state.slip > 82 && Math.random() < (state.slip - 80) * 0.015 * dt){
+    state.vensFallenTimer = 3.0;
+    state.falls++;
+    vibrate([80,40,80]);
+  }
+
+  // Тоннели
+  state.tunnelTimer -= dt;
+  if (state.tunnelTimer <= 0){
+    state.inTunnel = !state.inTunnel;
+    state.tunnelTimer = state.inTunnel ? 8 : 35;
+  }
+
+  // Встречный поезд (только вне тоннелей)
+  if (!state.inTunnel){
+    state.oncomingTimer -= dt;
+    if (state.oncomingTimer <= 0 && state.oncomingX < -2000){
+      state.oncomingX = 1600;
+      state.oncomingTimer = 14 + Math.random()*10;
+    }
+    if (state.oncomingX > -2500){
+      state.oncomingX -= (mps * 14 + 650) * dt;
+    }
+  } else {
+    state.oncomingX = -9999;
+  }
+
+  // Охранник (может сам остановить поезд!)
+  if (!state.guardActive){
+    state.guardCooldown -= dt;
+    if (state.guardCooldown <= 0 && state.speed > 60){
+      state.guardActive = true;
+      state.guardForcedStop = true;
+      state.guardX = 420;
+      showBanner('🚨 ОХРАНА ВКЛЮЧИЛА СТОП-КРАН! ВСТАНЬТЕ И ОТБЕЙТЕСЬ!');
+      vibrate([100,50,100]);
+    }
+  } else {
+    if (state.guardX > 65) state.guardX -= 95 * dt;
+    else {
+      state.caught += 16 * dt;
+      if (state.caught >= 100){
+        state.running = false;
+        hideBanner();
+        persist();
+        openModal('gameover-modal');
+        return;
+      }
+    }
+  }
+
+  // Полицейский вертолёт
+  state.heliTimer -= dt;
+  if (state.heliTimer <= 0 && !state.heliActive && state.speed > 200){
+    state.heliActive = true;
+    state.heliX = -200;
+    state.heliTimer = 30;
+  }
+  if (state.heliActive){
+    state.heliX += 70 * dt;
+    if (state.heliX > 1200) state.heliActive = false;
+  }
+
+  // Вибрация на 250+ км/ч
+  if (state.speed >= 250 && Math.random() < 0.15) vibrate(12);
+
+  // Обновление HUD
+  document.getElementById('spd-txt').textContent = Math.round(state.speed);
+  document.getElementById('views-hud').textContent = Math.floor(save.views);
+  document.getElementById('falls-txt').textContent = state.falls;
+  document.getElementById('stam-txt').textContent = Math.round(state.stamina) + '%';
+  document.getElementById('slip-txt').textContent = Math.round(state.slip) + '%';
+  document.getElementById('slip-bar').style.width = state.slip + '%';
+  document.getElementById('caught-txt').textContent = Math.round(state.caught) + '%';
+  document.getElementById('caught-bar').style.width = state.caught + '%';
+  document.getElementById('heat-txt').textContent = Math.round(state.heat) + '%';
+  document.getElementById('heat-bar').style.width = state.heat + '%';
+}
+
+function draw3DBox(x, y, w, h, d, topCol, sideCol, frontCol){
+  // Боковая грань (3D объём под углом)
+  ctx.fillStyle = sideCol;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Верхняя крыша в 3D-изометрии
+  ctx.fillStyle = topCol;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + d, y - d*0.55);
+  ctx.lineTo(x + w + d, y - d*0.55);
+  ctx.lineTo(x + w, y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Торец
+  ctx.fillStyle = frontCol;
+  ctx.beginPath();
+  ctx.moveTo(x + w, y);
+  ctx.lineTo(x + w + d, y - d*0.55);
+  ctx.lineTo(x + w + d, y + h - d*0.55);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawCharacter(x, y, name, sk, poseIdx, isOperator, t){
+  const shake = state.speed > 250 ? (Math.random()-0.5)*4 : 0;
+  const px = x + shake;
+  const py = y + Math.sin(t*14)* (state.speed>50?1.5:0);
+
+  // Неоновый/огненный/ледяной шлейф на скорости от 250 км/ч
+  if (state.speed >= 250 && sk.trail){
+    ctx.save();
+    ctx.strokeStyle = sk.trail;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(px, py - 10);
+    ctx.lineTo(px - 75 - Math.random()*35, py - 8 + (Math.random()-0.5)*10);
+    ctx.stroke();
+    if (sk.lightning && Math.random() < 0.5){
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px - 10, py - 20);
+      ctx.lineTo(px - 35, py - 32);
+      ctx.lineTo(px - 55, py - 14);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const heights = [10, 18, 24, 34];
+  const h = heights[poseIdx];
+  const w = poseIdx === 0 ? 32 : 16;
+
+  // Тело в 3D
+  draw3DBox(px - w/2, py - h, w, h, 8, sk.accent, sk.body, '#090d16');
+
+  // Снайперка «Ледник» за спиной для FREEZ
+  if (sk.sniper){
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(px - 12, py - 4);
+    ctx.lineTo(px + 10, py - h - 10);
+    ctx.stroke();
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(px - 4, py - h/2 - 4, 8, 4);
+  }
+
+  // Голова + кепка
+  const hx = poseIdx === 0 ? px + w/2 - 6 : px;
+  const hy = py - h - 10;
+  draw3DBox(hx - 6, hy, 12, 11, 6, sk.accent, '#0f172a', '#020617');
+  // Козырёк кепки вперёд
+  ctx.fillStyle = sk.accent;
+  ctx.fillRect(hx + 2, hy + 1, 9, 3);
+
+  // Камера у оператора
+  if (isOperator){
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(hx + 7, hy + 4, 6, 4);
+  }
+
+  // Никнейм
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(name, px + 4, hy - 8);
+}
+
+function drawGuard3D(x, y, t){
+  const step = Math.sin(t * 16) * 5;
+  // Ноги в движении
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(x - 6 + step, y - 14, 5, 14);
+  ctx.fillRect(x + 2 - step, y - 14, 5, 14);
+  // 3D бронежилет
+  draw3DBox(x - 9, y - 34, 18, 20, 8, '#3b82f6', '#1d4ed8', '#1e3a8a');
+  // Голова и фуражка
+  draw3DBox(x - 6, y - 45, 12, 11, 6, '#1e40af', '#fde68a', '#d97706');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(x - 8, y - 47, 16, 4);
+  // Дубинка
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x - 8, y - 24);
+  ctx.lineTo(x - 20, y - 34 + step);
+  ctx.stroke();
+
+  // Фонарик охранника — ТОЛЬКО ночью или в тоннеле!
+  if (isNight()){
+    const grad = ctx.createLinearGradient(x - 10, y - 26, x - 150, y - 10);
+    grad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+    grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y - 26);
+    ctx.lineTo(x - 150, y - 45);
+    ctx.lineTo(x - 150, y + 10);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawHeli3D(x, y, t){
+  // Объёмный 3D корпус вертолёта
+  draw3DBox(x - 45, y - 18, 90, 26, 18, '#334155', '#1e293b', '#0f172a');
+  // Кабина пилота
+  draw3DBox(x + 35, y - 12, 22, 18, 14, '#38bdf8', '#0284c7', '#0369a1');
+  // Хвостовая балка
+  draw3DBox(x - 95, y - 12, 50, 10, 8, '#475569', '#1e293b', '#0f172a');
+  // Вращающийся главный винт
+  const bladeW = Math.abs(Math.sin(t * 35)) * 130 + 10;
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+  ctx.fillRect(x - bladeW/2, y - 30, bladeW, 3);
+
+  // Прожектор вертолёта — ТОЛЬКО ночью или в тоннеле!
+  if (isNight()){
+    const grad = ctx.createLinearGradient(x + 20, y + 8, x + 60, y + 260);
+    grad.addColorStop(0, 'rgba(255, 255, 220, 0.55)');
+    grad.addColorStop(1, 'rgba(255, 255, 220, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x + 15, y + 8);
+    ctx.lineTo(x - 40, y + 260);
+    ctx.lineTo(x + 140, y + 260);
+    ctx.lineTo(x + 30, y + 8);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function render(now){
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const t = now / 1000;
+
+  fpsFrames++;
+  fpsTimer += dt;
+  if (fpsTimer >= 0.5){
+    document.getElementById('fps-pill').textContent = Math.round(fpsFrames / fpsTimer) + ' FPS';
+    fpsFrames = 0; fpsTimer = 0;
+  }
+
+  update(dt);
+
+  const W = canvas.width, H = canvas.height;
+  ctx.save();
+
+  // Приближенная камера (масштабирование ближе к составу)
+  const zoom = 1.22;
+  ctx.translate(-W * 0.08, -H * 0.14);
+  ctx.scale(zoom, zoom);
+
+  // Небо по времени суток
+  const h = (state.timeMinutes / 60) % 24;
+  let skyCol = '#38bdf8';
+  if (state.inTunnel) skyCol = '#09090b';
+  else if (h >= 20 || h < 5) skyCol = '#090d1a';
+  else if (h >= 17 || h < 7) skyCol = '#fb923c';
+  else if (state.locIdx === 1) skyCol = '#93c5fd';
+
+  ctx.fillStyle = skyCol;
+  ctx.fillRect(0, 0, W, H);
+
+  // Земля (лес или снег)
+  const groundY = H * 0.56;
+  ctx.fillStyle = state.inTunnel ? '#18181b' : (state.locIdx === 1 ? '#e2e8f0' : '#14532d');
+  ctx.fillRect(0, groundY, W, H - groundY);
+
+  // Густой 3D-лес без пустоты на заднем плане
+  if (!state.inTunnel){
+    const scroll = (state.dist * 18) % 80;
+    for (let tx = -80 - scroll; tx < W + 80; tx += 48){
+      const th = 55 + ((Math.abs(Math.floor((tx+scroll)/48)) * 17) % 28);
+      ctx.fillStyle = '#3f2e21';
+      ctx.fillRect(tx + 14, groundY - 12, 8, 14);
+      ctx.fillStyle = state.locIdx === 1 ? '#cbd5e1' : '#166534';
+      ctx.beginPath();
+      ctx.moveTo(tx, groundY - 10);
+      ctx.lineTo(tx + 18, groundY - th);
+      ctx.lineTo(tx + 36, groundY - 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Два параллельных пути рельс (дальний для встречного, ближний для нашего)
+  const railFarY = groundY + 18;
+  const railNearY = groundY + 95;
+
+  // Шпалы и рельсы
+  const railScroll = (state.dist * 45) % 30;
+  ctx.fillStyle = '#334155';
+  for (let rx = -30 - railScroll; rx < W + 30; rx += 30){
+    ctx.fillRect(rx, railFarY - 2, 12, 6);
+    ctx.fillRect(rx, railNearY - 2, 16, 8);
+  }
+  // Нагрев ближних рельсов от 600 км/ч
+  const railCol = state.heat > 20 ? `rgb(${148 + state.heat}, ${163 - state.heat}, ${184 - state.heat})` : '#94a3b8';
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(0, railFarY, W, 3);
+  ctx.fillStyle = railCol;
+  ctx.fillRect(0, railNearY, W, 5);
+
+  // Длинный встречный 3D-поезд на втором пути
+  if (state.oncomingX > -2200){
+    for (let i = 0; i < 6; i++){
+      const ox = state.oncomingX + i * 210;
+      draw3DBox(ox, railFarY - 48, 195, 48, 22, '#475569', '#1e293b', '#0f172a');
+      // Фары встречного локомотива
+      if (i === 0){
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(ox - 2, railFarY - 18, 6, 8);
+      }
+    }
+  }
+
+  // Наш 3D-поезд из 5 вагонов (приближенный вид сбоку под углом)
+  const trainBaseX = W * 0.14 - state.wagon * 80;
+  const roofY = railNearY - 68;
+  for (let w = 0; w < 5; w++){
+    const wx = trainBaseX + w * 235;
+    const isSnow = state.locIdx === 1;
+    draw3DBox(wx, roofY, 222, 68, 34, isSnow ? '#f8fafc' : '#334155', '#1e293b', '#0f172a');
+    // Окна вагона
+    ctx.fillStyle = isNight() ? '#fde047' : '#38bdf8';
+    for (let win = 0; win < 4; win++){
+      ctx.fillRect(wx + 22 + win * 48, roofY + 20, 30, 18);
+    }
+  }
+
+  // Персонажи на крыше выбранного вагона
+  const sk = SKINS.find(x=>x.id===save.equipped) || SKINS[0];
+  const heroX = W * 0.34;
+  const heroRoofY = roofY - 14;
+
+  // Оператор всегда на крыше и снимает
+  drawCharacter(heroX - 42, heroRoofY, 'оператор', sk, state.poseIdx, true, t);
+
+  // Венсус (если не сорвался)
+  if (state.vensFallenTimer <= 0){
+    drawCharacter(heroX + 26, heroRoofY, 'венсус', sk, state.poseIdx, false, t);
+  } else {
+    ctx.fillStyle = '#f59e0b';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('⚠ Венсус забирается обратно...', heroX + 26, heroRoofY - 10);
+  }
+
+  // 3D-охранник на крыше
+  if (state.guardActive){
+    drawGuard3D(heroX + 26 + state.guardX, heroRoofY, t);
+  }
+
+  // 3D-вертолёт сверху
+  if (state.heliActive){
+    drawHeli3D(state.heliX, roofY - 115, t);
+  }
+
+  // Арки тоннеля сверху
+  if (state.inTunnel){
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, W, H);
+    const lampX = W - ((state.dist * 60) % W);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(lampX, 30, 24, 6);
+  }
+
+  // Осадки (дождь / снег)
+  if (state.weatherIdx > 0){
+    ctx.fillStyle = state.weatherIdx === 3 ? '#fff' : '#38bdf8';
+    state.drops.forEach(d=>{
+      d.x -= (state.speed * 0.04 + 4);
+      d.y += d.s;
+      if (d.x < 0) d.x = W;
+      if (d.y > H) d.y = 0;
+      ctx.fillRect(d.x, d.y, state.weatherIdx === 3 ? 3 : 2, state.weatherIdx === 3 ? 3 : 9);
+    });
+  }
+
+  // Фильтры камеры
+  if (state.filterIdx === 1){
+    ctx.fillStyle = 'rgba(255,0,128,0.08)';
+    ctx.fillRect(0,0,W,H);
+  } else if (state.filterIdx === 2){
+    ctx.fillStyle = 'rgba(16,185,129,0.22)';
+    ctx.fillRect(0,0,W,H);
+  }
+
+  ctx.restore();
+  requestAnimationFrame(render);
+}
+
+updateLobbyUI();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
