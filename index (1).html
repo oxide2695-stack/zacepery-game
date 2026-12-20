@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ЗАЦЕПЕРЫ 700 — 3D v49</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0a0f1c;font-family:system-ui,-apple-system,sans-serif;color:#fff}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1}
+.hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
+.hud.active{display:block}
+.top-bar{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.pills{display:flex;gap:5px;flex-wrap:wrap}
+.pill{background:rgba(15,23,42,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
+.btn{pointer-events:auto;background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.btn:active{transform:scale(.95)}
+.btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);border-color:#60a5fa}
+.btn-danger{background:linear-gradient(135deg,#dc2626,#991b1b);border-color:#fca5a5}
+.btn-warn{background:linear-gradient(135deg,#f59e0b,#b45309);border-color:#fde68a}
+.bot-bar{position:absolute;bottom:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.ctrl-left,.ctrl-right{display:flex;align-items:center;gap:6px;pointer-events:auto;flex-wrap:wrap}
+input[type=range]{pointer-events:auto;width:130px;accent-color:#38bdf8}
+#alertBanner{position:absolute;top:48px;left:50%;transform:translateX(-50%);background:rgba(220,38,38,.9);border:1px solid #fecaca;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;display:none;white-space:nowrap}
+#rescueBtn{display:none;animation:pulse .6s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(7,11,22,.92);backdrop-filter:blur(8px);display:none;flex-direction:column;padding:14px;overflow-y:auto}
+.modal.open{display:flex}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.card{background:rgba(30,41,59,.75);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px;display:flex;flex-direction:column;justify-content:space-between;aspect-ratio:1/1;cursor:pointer}
+.card.eq{border:2px solid #38bdf8;box-shadow:0 0 12px rgba(56,189,248,.35)}
+.swatch{height:38px;border-radius:8px;border:1px solid rgba(255,255,255,.2)}
+select,input[type=text]{background:#1e293b;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px 10px;font-size:13px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hud">
+  <div class="top-bar">
+    <div class="pills">
+      <div class="pill" id="fpsPill">60 FPS</div>
+      <div class="pill" id="spdPill">0 км/ч</div>
+      <div class="pill" id="viewsPill">0 👁</div>
+      <div class="pill" id="carPill">Вагон 1/5</div>
+      <div class="pill" id="timePill">12:00</div>
+      <div class="pill" id="riskPill">Срыв: 0%</div>
+      <div class="pill" id="caughtPill">Пойман: 0%</div>
+    </div>
+    <div class="row">
+      <button class="btn" id="camBtn">📹 Обзор 3D</button>
+      <button class="btn" id="centerBtn">🎯 Центр</button>
+      <button class="btn" id="lobbyBtn">Лобби</button>
+    </div>
+  </div>
+  <div id="alertBanner">⚠️ ОХРАНА ОСТАНАВЛИВАЕТ СОСТАВ!</div>
+  <div class="bot-bar">
+    <div class="ctrl-left">
+      <input type="range" id="gasSlider" min="0" max="700" value="140">
+      <button class="btn btn-danger" id="stopBtn">СТОП</button>
+    </div>
+    <div class="ctrl-right">
+      <button class="btn btn-danger" id="rescueBtn">🤝 ПОМОЧЬ!</button>
+      <button class="btn" id="poseBtn">Поза: Лёжа</button>
+      <button class="btn" id="carBtn">🏃 Вагон</button>
+      <button class="btn btn-warn" id="hitBtn">👊 Отбить</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobbyModal" class="modal open">
+  <div class="row between">
+    <h2 id="titleHeader" style="margin:0;cursor:pointer">ЗАЦЕПЕРЫ 700 — 3D v49</h2>
+    <div class="pill" id="lobbyViews">0 👁</div>
+  </div>
+  <p style="margin:6px 0 12px;color:#94a3b8;font-size:13px">Свайпай по экрану для поворота 3D-камеры. Охрана лезет по боковой лестнице только после остановки и хватает ближайшего.</p>
+  <div class="row" style="margin-bottom:12px">
+    <button class="btn btn-primary" id="startBtn" style="font-size:15px;padding:11px 18px">▶ НАЧАТЬ ЗАЕЗД</button>
+    <button class="btn" id="shopBtn">🛒 Магазин</button>
+    <button class="btn" id="invBtn">🎒 Инвентарь</button>
+  </div>
+  <div class="row" style="margin-bottom:12px">
+    <label style="font-size:13px">Сложность:
+      <select id="diffSel">
+        <option value="easy">Лёгкая (1 охранник, без вертолёта)</option>
+        <option value="normal" selected>Средняя (2 охранника + вертолёт)</option>
+        <option value="hard">Сложная (3 охранника + вертолёт)</option>
+      </select>
+    </label>
+    <label style="font-size:13px">Локация:
+      <select id="locSel">
+        <option value="forest" selected>🌲 Лесной перегон</option>
+        <option value="snow">❄️ Зимний перевал</option>
+      </select>
+    </label>
+  </div>
+  <div class="pill" id="questPill" style="align-self:flex-start">Квест: 0/20 сек на 500+ км/ч стоя (награда: Огненный)</div>
+</div>
+
+<div id="shopModal" class="modal">
+  <div class="row between">
+    <h3 id="shopTitle" style="margin:0">Магазин</h3>
+    <div class="row">
+      <div class="pill" id="shopViews">0 👁</div>
+      <button class="btn" id="closeShopBtn">Закрыть</button>
+    </div>
+  </div>
+  <div class="tabs" id="shopTabs"></div>
+  <div class="grid" id="shopGrid"></div>
+</div>
+
+<div id="promoModal" class="modal">
+  <div class="row between">
+    <h3 style="margin:0">Секретный терминал</h3>
+    <button class="btn" id="closePromoBtn">Закрыть</button>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <input type="text" id="promoInput" placeholder="Введите код...">
+    <button class="btn btn-primary" id="applyPromoBtn">Активировать</button>
+  </div>
+  <div class="pill" id="promoStatus" style="margin-top:10px;align-self:flex-start">Ожидание кода</div>
+</div>
+
+<div id="overModal" class="modal" style="justify-content:center;align-items:center;text-align:center">
+  <h1 style="color:#ef4444;margin:0 0 8px">GAME OVER</h1>
+  <p id="overReason" style="font-size:15px;color:#e2e8f0;margin:0 0 16px"></p>
+  <div class="row">
+    <button class="btn btn-primary" id="retryBtn">🔄 Заново</button>
+    <button class="btn" id="overLobbyBtn">В лобби</button>
+  </div>
+</div>
+
+<script>
+const SAVE_KEY = 'zacepery_700_save_v1';
+const ITEMS = {
+  vens: [
+    {id:'stealth',name:'Чёрный стелс',price:0,color:'#1e293b'},
+    {id:'ghost',name:'Призрак',price:600,color:'#e2e8f0'},
+    {id:'cyber',name:'Киберпанк',price:1400,color:'#ec4899'},
+    {id:'vip',name:'Золотой VIP',price:2800,color:'#eab308'},
+    {id:'fire',name:'Огненный',price:999999,color:'#f97316',quest:true},
+    {id:'freez',name:'FREEZ',price:999999,color:'#38bdf8',secret:true},
+    {id:'oxide',name:'OXIDE ⚡',price:999999,color:'#10b981',secret:true}
+  ],
+  op: [
+    {id:'rep',name:'Репортёр',price:0,color:'#334155'},
+    {id:'hunter',name:'Ночной охотник',price:800,color:'#0f172a'},
+    {id:'streamer',name:'Кибер-стример',price:1500,color:'#06b6d4'},
+    {id:'oxide_op',name:'OXIDE Оператор',price:999999,color:'#10b981',secret:true}
+  ],
+  guard: [
+    {id:'patrol',name:'Патруль',price:0,color:'#1d4ed8'},
+    {id:'omon',name:'Спецназ',price:1100,color:'#111827'},
+    {id:'winter',name:'Зимний егерь',price:1600,color:'#475569'},
+    {id:'cyborg',name:'Кибер-робот',price:999999,color:'#9333ea',secret:true}
+  ],
+  acc: [
+    {id:'none',name:'Без акса',price:0,color:'#475569'},
+    {id:'pack',name:'Рюкзак',price:400,color:'#64748b'},
+    {id:'wings',name:'Огненные крылья',price:1900,color:'#ef4444'},
+    {id:'sniper',name:'Снайперка Ледник',price:999999,color:'#7dd3fc',secret:true}
+  ]
+};
+const POSES = ['Лёжа','На четвереньках','Сидя','Стоя'];
+const CAM_MODES = ['Обзор 3D','От Оператора','От Венсуса'];
+
+function loadSave(){
+  const def = {
+    views: 350,
+    owned: {vens:['stealth'],op:['rep'],guard:['patrol'],acc:['none']},
+    eq: {vens:'stealth',op:'rep',guard:'patrol',acc:'none'},
+    diff: 'normal',
+    loc: 'forest',
+    questDone: false
+  };
+  try{
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+    return {
+      ...def, ...raw,
+      owned: {
+        vens: Array.from(new Set([...def.owned.vens, ...(raw.owned?.vens||[])])),
+        op: Array.from(new Set([...def.owned.op, ...(raw.owned?.op||[])])),
+        guard: Array.from(new Set([...def.owned.guard, ...(raw.owned?.guard||[])])),
+        acc: Array.from(new Set([...def.owned.acc, ...(raw.owned?.acc||[])]))
+      },
+      eq: {...def.eq, ...(raw.eq||{})}
+    };
+  }catch(e){return def;}
+}
+const saveData = loadSave();
+function persist(){localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));}
+
+const game = {
+  active:false, speed:0, targetSpeed:140, pose:0, car:1,
+  risk:0, caught:0, rescueTimer:0, hitTimer:0,
+  camMode:0, camYaw:0.55, camPitch:0.38, camDist:13.5,
+  daySec:13*3600, stand500:0, raidTimer:16, raidStop:false,
+  guards:[], sparks:[], scroll:0
+};
+
+const $ = id => document.getElementById(id);
+let shopMode = 'shop', shopTab = 'vens', titleClicks = 0;
+
+// Three.js Setup
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x87ceeb, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 300);
+
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
+scene.add(ambientLight);
+const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+sunLight.position.set(22, 36, 18);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 110;
+const d = 28;
+sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+scene.add(sunLight);
+
+// Ground, Gravel Ballast & Tracks
+const groundMat = new THREE.MeshStandardMaterial({color:0x1e5631, roughness:0.95});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const ballastMat = new THREE.MeshStandardMaterial({color:0x57534e, roughness:1});
+[0, -4.6].forEach(zPos => {
+  const ballast = new THREE.Mesh(new THREE.BoxGeometry(360, 0.28, 2.7), ballastMat);
+  ballast.position.set(0, 0.14, zPos);
+  ballast.receiveShadow = true;
+  scene.add(ballast);
+});
+
+const railMat = new THREE.MeshStandardMaterial({color:0xcbd5e1, metalness:0.8, roughness:0.25});
+const tieMat = new THREE.MeshStandardMaterial({color:0x3f2e21, roughness:0.9});
+const ties = [];
+for(let i=-45;i<45;i++){
+  [0, -4.6].forEach(zPos => {
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 2.1), tieMat);
+    tie.position.set(i*1.2, 0.3, zPos);
+    tie.receiveShadow = true;
+    scene.add(tie);
+    ties.push(tie);
+  });
+}
+[0, -4.6].forEach(zPos => {
+  [-0.75, 0.75].forEach(dz => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(360, 0.14, 0.1), railMat);
+    rail.position.set(0, 0.4, zPos + dz);
+    scene.add(rail);
+  });
+});
+
+// Catenary Poles & Overhead Wires
+const poleMat = new THREE.MeshStandardMaterial({color:0x64748b, metalness:0.5});
+const wireMat = new THREE.MeshBasicMaterial({color:0x1e293b});
+const poles = [];
+for(let i=-5;i<=5;i++){
+  const g = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.6, 8), poleMat);
+  post.position.set(0, 3.3, 2.35);
+  post.castShadow = true;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.6), poleMat);
+  arm.position.set(0, 6.2, 1.15);
+  g.add(post, arm);
+  g.position.x = i * 18;
+  scene.add(g);
+  poles.push(g);
+}
+const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 360, 6), wireMat);
+wire.rotation.z = Math.PI/2;
+wire.position.set(0, 6.1, 0);
+scene.add(wire);
+
+// Lush Multi-tier 3D Trees
+const trees = [];
+const trunkMat = new THREE.MeshStandardMaterial({color:0x4a3525});
+const leafMats = [
+  new THREE.MeshStandardMaterial({color:0x14532d}),
+  new THREE.MeshStandardMaterial({color:0x166534}),
+  new THREE.MeshStandardMaterial({color:0x15803d})
+];
+const snowLeafMat = new THREE.MeshStandardMaterial({color:0xf1f5f9, roughness:0.8});
+
+for(let i=0;i<85;i++){
+  const tg = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 1.6, 7), trunkMat);
+  trunk.position.y = 0.8;
+  trunk.castShadow = true;
+  tg.add(trunk);
+  for(let tier=0;tier<3;tier++){
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.45 - tier*0.32, 2.2 - tier*0.25, 8), leafMats[tier]);
+    cone.position.y = 2.1 + tier*1.15;
+    cone.castShadow = true;
+    cone.userData.tier = tier;
+    tg.add(cone);
+  }
+  const side = i % 2 === 0 ? 1 : -1;
+  const z = side === 1 ? 4.5 + Math.random()*28 : -8.5 - Math.random()*28;
+  const x = (Math.random() - 0.5) * 180;
+  const s = 0.8 + Math.random()*0.75;
+  tg.scale.set(s,s,s);
+  tg.position.set(x, 0, z);
+  scene.add(tg);
+  trees.push(tg);
+}
+
+// Main Train (5 Cars, NO wireframe pantograph cube)
+const trainGroup = new THREE.Group();
+scene.add(trainGroup);
+const carLen = 9.2, carGap = 0.45;
+const bodyWhite = new THREE.MeshStandardMaterial({color:0xf8fafc, roughness:0.4});
+const stripeBlue = new THREE.MeshStandardMaterial({color:0x1d4ed8, roughness:0.4});
+const skirtGrey = new THREE.MeshStandardMaterial({color:0x475569, roughness:0.6});
+const roofMat = new THREE.MeshStandardMaterial({color:0xcbd5e1, roughness:0.5});
+const winMat = new THREE.MeshStandardMaterial({color:0x0f172a, metalness:0.85, roughness:0.15});
+const wheelMat = new THREE.MeshStandardMaterial({color:0x1e293b, metalness:0.7});
+
+for(let c=0;c<5;c++){
+  const car = new THREE.Group();
+  const xOff = (2 - c) * (carLen + carGap);
+  car.position.x = xOff;
+
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(carLen, 1.35, 2.45), bodyWhite);
+  upper.position.y = 2.35;
+  upper.castShadow = true; upper.receiveShadow = true;
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(carLen+0.02, 0.34, 2.48), stripeBlue);
+  stripe.position.y = 1.65;
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(carLen, 0.72, 2.42), skirtGrey);
+  lower.position.y = 1.15;
+  lower.castShadow = true;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(carLen-0.1, 0.22, 2.32), roofMat);
+  roof.position.y = 3.12;
+  roof.receiveShadow = true;
+
+  // Roof ribs
+  for(let r=-3;r<=3;r++){
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 2.2), skirtGrey);
+    rib.position.set(r*1.2, 3.25, 0);
+    car.add(rib);
+  }
+
+  // Windows
+  for(let w=-3;w<=3;w++){
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.62, 2.5), winMat);
+    win.position.set(w*1.15, 2.42, 0);
+    car.add(win);
+  }
+
+  // Wheel bogies
+  [-3.1, 3.1].forEach(bx => {
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 1.9), wheelMat);
+    bogie.position.set(bx, 0.68, 0);
+    car.add(bogie);
+    [-0.55, 0.55].forEach(wx => {
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 2.1, 12), wheelMat);
+      axle.rotation.x = Math.PI/2;
+      axle.position.set(bx+wx, 0.56, 0);
+      car.add(axle);
+    });
+  });
+
+  // Side ladder on right side (+z) for guards
+  const ladder = new THREE.Group();
+  [-0.22, 0.22].forEach(lx => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.4, 0.05), wheelMat);
+    rail.position.set(lx, 2.05, 1.28);
+    ladder.add(rail);
+  });
+  for(let step=0;step<6;step++){
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.04), wheelMat);
+    rung.position.set(0, 1.05 + step*0.42, 1.28);
+    ladder.add(rung);
+  }
+  car.add(ladder);
+
+  car.add(upper, stripe, lower, roof);
+  trainGroup.add(car);
+}
+
+// Train Headlight (Night)
+const trainHeadlight = new THREE.SpotLight(0xfef08a, 0, 45, 0.45, 0.5);
+trainHeadlight.position.set(2*(carLen+carGap)+4.6, 2.1, 0);
+trainHeadlight.target.position.set(42, 0.5, 0);
+trainGroup.add(trainHeadlight, trainHeadlight.target);
+
+// Oncoming Train on Track 2
+const oppTrain = new THREE.Group();
+oppTrain.position.set(70, 0, -4.6);
+scene.add(oppTrain);
+for(let c=0;c<6;c++){
+  const oc = new THREE.Mesh(new THREE.BoxGeometry(9.0, 2.4, 2.4), new THREE.MeshStandardMaterial({color:0x334155}));
+  oc.position.set(c*9.4, 1.85, 0);
+  oc.castShadow = true;
+  oppTrain.add(oc);
+}
+
+// Detailed 3D Human Builder
+function createCharacter(colorHex, role){
+  const root = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({color:colorHex, roughness:0.5});
+  const skinMat = new THREE.MeshStandardMaterial({color:0xf1c27d, roughness:0.6});
+  const darkMat = new THREE.MeshStandardMaterial({color:0x0f172a, roughness:0.7});
+
+  const pelvis = new THREE.Group();
+  pelvis.position.y = 0.85;
+  root.add(pelvis);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.26), bodyMat);
+  torso.position.y = 0.34;
+  torso.castShadow = true;
+  pelvis.add(torso);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 0.78;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), skinMat);
+  head.castShadow = true;
+  headGroup.add(head);
+
+  if(role === 'guard'){
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.1, 12), darkMat);
+    cap.position.y = 0.12;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.24), darkMat);
+    visor.position.set(0.12, 0.08, 0);
+    headGroup.add(cap, visor);
+  }else{
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 12), bodyMat);
+    hood.position.set(-0.03, 0.02, 0);
+    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.26), new THREE.MeshStandardMaterial({color:0x38bdf8, emissive:0x0284c7}));
+    goggles.position.set(0.14, 0.02, 0);
+    headGroup.add(hood, goggles);
+  }
+  pelvis.add(headGroup);
+
+  function makeLimb(w, l){
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, l, w), role==='guard'?darkMat:bodyMat);
+    m.position.y = -l/2;
+    m.castShadow = true;
+    g.add(m);
+    return g;
+  }
+
+  const armL = makeLimb(0.13, 0.54); armL.position.set(0, 0.6, 0.3);
+  const armR = makeLimb(0.13, 0.54); armR.position.set(0, 0.6, -0.3);
+  const legL = makeLimb(0.15, 0.78); legL.position.set(0, 0, 0.13);
+  const legR = makeLimb(0.15, 0.78); legR.position.set(0, 0, -0.13);
+  pelvis.add(armL, armR, legL, legR);
+
+  // Operator 3D Camera
+  if(role === 'op'){
+    const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.18), darkMat);
+    camBox.position.set(0.24, -0.45, 0);
+    const recDot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({color:0xef4444}));
+    recDot.position.set(0.36, -0.42, 0.05);
+    armR.add(camBox, recDot);
+  }
+
+  // Guard Flashlight (Night)
+  let flash = null;
+  if(role === 'guard'){
+    flash = new THREE.SpotLight(0xfef08a, 0, 14, 0.5, 0.5);
+    flash.position.set(0.2, -0.45, 0);
+    flash.target.position.set(4, -0.6, 0);
+    armR.add(flash, flash.target);
+  }
+
+  root.userData = {pelvis, torso, headGroup, armL, armR, legL, legR, bodyMat, flash};
+  return root;
+}
+
+const vensus = createCharacter('#1e293b', 'vens');
+const operator = createCharacter('#334155', 'op');
+scene.add(vensus, operator);
+
+// 3D Helicopter
+const heli = new THREE.Group();
+const hBody = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 1.2), new THREE.MeshStandardMaterial({color:0x1e293b}));
+hBody.castShadow = true;
+const hTail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 0.35), new THREE.MeshStandardMaterial({color:0x334155}));
+hTail.position.set(-2.6, 0.2, 0);
+const mainRotor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.06, 0.24), new THREE.MeshStandardMaterial({color:0x0f172a}));
+mainRotor.position.set(0.2, 0.72, 0);
+const heliSpot = new THREE.SpotLight(0xfef08a, 0, 35, 0.42, 0.5);
+heliSpot.position.set(0.5, -0.5, 0);
+heliSpot.target.position.set(0.5, -14, 0);
+heli.add(hBody, hTail, mainRotor, heliSpot, heliSpot.target);
+heli.position.set(0, 12.5, -3.5);
+scene.add(heli);
+
+// Sparks pool for braking
+for(let i=0;i<24;i++){
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshBasicMaterial({color:0xfbbf24}));
+  sp.visible = false;
+  scene.add(sp);
+  game.sparks.push({mesh:sp, vx:0, vy:0, vz:0, life:0});
+}
+
+function applyCharacterColors(){
+  const vItem = ITEMS.vens.find(x => x.id === saveData.eq.vens) || ITEMS.vens[0];
+  const oItem = ITEMS.op.find(x => x.id === saveData.eq.op) || ITEMS.op[0];
+  vensus.userData.bodyMat.color.set(vItem.color);
+  operator.userData.bodyMat.color.set(oItem.color);
+}
+
+function applyLocation(){
+  const snow = saveData.loc === 'snow';
+  groundMat.color.set(snow ? 0xe2e8f0 : 0x1e5631);
+  trees.forEach(t => {
+    t.children.forEach(ch => {
+      if(ch.userData.tier !== undefined){
+        ch.material = snow ? snowLeafMat : leafMats[ch.userData.tier];
+      }
+    });
+  });
+}
+
+function poseCharacter(char, poseIdx, windAngle, runPhase, isDragging, isGrabbed){
+  const u = char.userData;
+  u.armL.rotation.set(0,0,0); u.armR.rotation.set(0,0,0);
+  u.legL.rotation.set(0,0,0); u.legR.rotation.set(0,0,0);
+  u.pelvis.rotation.set(0,0,0);
+  u.pelvis.position.y = 0.85;
+
+  if(isGrabbed){
+    u.pelvis.rotation.z = 0.45;
+    u.armL.rotation.z = 2.2; u.armR.rotation.z = 2.2;
+    return;
+  }
+  if(isDragging){
+    u.pelvis.rotation.z = -0.25;
+    u.armL.rotation.z = 1.25; u.armR.rotation.z = 1.25;
+    u.legL.rotation.z = Math.sin(runPhase)*0.55;
+    u.legR.rotation.z = -Math.sin(runPhase)*0.55;
+    return;
+  }
+
+  if(poseIdx === 0){ // Lying
+    u.pelvis.position.y = 0.22;
+    u.pelvis.rotation.z = -Math.PI/2;
+    u.armL.rotation.z = 2.7; u.armR.rotation.z = 2.7;
+  }else if(poseIdx === 1){ // All fours
+    u.pelvis.position.y = 0.52;
+    u.pelvis.rotation.z = -1.15;
+    u.armL.rotation.z = 1.15; u.armR.rotation.z = 1.15;
+    u.legL.rotation.z = 1.15; u.legR.rotation.z = 1.15;
+  }else if(poseIdx === 2){ // Sitting
+    u.pelvis.position.y = 0.48;
+    u.pelvis.rotation.z = windAngle * 0.5;
+    u.legL.rotation.z = 1.45; u.legR.rotation.z = 1.45;
+  }else{ // Standing
+    u.pelvis.position.y = 0.85;
+    u.pelvis.rotation.z = windAngle;
+    u.armL.rotation.x = 0.25; u.armR.rotation.x = -0.25;
+  }
+}
+
+function clearGuards(){
+  game.guards.forEach(g => scene.remove(g.mesh));
+  game.guards = [];
+}
+
+function spawnGuards(){
+  clearGuards();
+  const count = saveData.diff === 'easy' ? 1 : saveData.diff === 'normal' ? 2 : 3;
+  const gItem = ITEMS.guard.find(x => x.id === saveData.eq.guard) || ITEMS.guard[0];
+  const carX = (3 - game.car) * (carLen + carGap);
+  for(let i=0;i<count;i++){
+    const m = createCharacter(gItem.color, 'guard');
+    const sideOffset = (i - (count-1)/2) * 1.1;
+    // Start outside on the ground next to ladder (+z)
+    m.position.set(carX + sideOffset, 0.3, 1.55);
+    m.rotation.y = Math.PI/2;
+    scene.add(m);
+    game.guards.push({
+      mesh:m, state:'waiting_stop', climbY:0.3,
+      target:null, grabTimer:4.0, phase:Math.random()*6
+    });
+  }
+}
+
+function triggerGameOver(reason){
+  game.active = false;
+  game.speed = 0;
+  clearGuards();
+  $('rescueBtn').style.display = 'none';
+  $('alertBanner').style.display = 'none';
+  $('overReason').textContent = reason;
+  $('overModal').classList.add('open');
+  refreshUI();
+}
+
+function openModal(id){
+  ['lobbyModal','shopModal','promoModal','overModal'].forEach(m => $(m).classList.toggle('open', m === id));
+  refreshUI();
+}
+
+function renderShop(){
+  const labels = {vens:'Венсус',op:'Оператор',guard:'Охранник',acc:'Аксессуары'};
+  $('shopTitle').textContent = shopMode === 'shop' ? 'Магазин' : 'Инвентарь';
+  $('shopViews').textContent = Math.floor(saveData.views) + ' 👁';
+  $('shopTabs').innerHTML = Object.keys(labels).map(k =>
+    `<button class="btn ${k===shopTab?'btn-primary':''}" data-t="${k}">${labels[k]}</button>`
+  ).join('');
+  $('shopTabs').querySelectorAll('button').forEach(b => b.onclick = () => {shopTab = b.dataset.t; renderShop();});
+
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  (ITEMS[shopTab] || []).forEach(it => {
+    const owned = saveData.owned[shopTab].includes(it.id);
+    const eq = saveData.eq[shopTab] === it.id;
+    const card = document.createElement('div');
+    card.className = 'card' + (eq ? ' eq' : '');
+    card.innerHTML = `<div class="swatch" style="background:${it.color}"></div>
+      <div style="font-size:12px;font-weight:700">${it.name}</div>
+      <div style="font-size:11px;color:#94a3b8">${eq?'Надето':owned?'Надеть':it.secret?'Промокод':it.quest?'Квест':it.price+' 👁'}</div>`;
+    card.onclick = () => {
+      if(owned){
+        saveData.eq[shopTab] = it.id; persist(); applyCharacterColors(); renderShop();
+      }else if(shopMode === 'shop' && !it.secret && !it.quest && saveData.views >= it.price){
+        saveData.views -= it.price;
+        saveData.owned[shopTab].push(it.id);
+        saveData.eq[shopTab] = it.id;
+        persist(); applyCharacterColors(); renderShop(); refreshUI();
+      }
+    };
+    grid.appendChild(card);
+  });
+}
+
+function refreshUI(){
+  $('hud').classList.toggle('active', game.active);
+  $('lobbyViews').textContent = Math.floor(saveData.views) + ' 👁';
+  $('viewsPill').textContent = Math.floor(saveData.views) + ' 👁';
+  $('spdPill').textContent = Math.round(game.speed) + ' км/ч';
+  $('carPill').textContent = 'Вагон ' + game.car + '/5';
+  const h = Math.floor(game.daySec/3600)%24, m = Math.floor((game.daySec%3600)/60);
+  $('timePill').textContent = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+  $('riskPill').textContent = 'Срыв: ' + Math.round(game.risk) + '%';
+  $('caughtPill').textContent = 'Пойман: ' + Math.round(game.caught) + '%';
+  $('poseBtn').textContent = 'Поза: ' + POSES[game.pose];
+  $('camBtn').textContent = '📹 ' + CAM_MODES[game.camMode];
+  $('diffSel').value = saveData.diff;
+  $('locSel').value = saveData.loc;
+  $('questPill').textContent = saveData.questDone
+    ? '✅ Квест выполнен: скин Огненный открыт!'
+    : `Квест: ${Math.floor(game.stand500)}/20 сек на 500+ км/ч стоя (награда: Огненный)`;
+}
+
+function startRun(){
+  game.active = true;
+  game.speed = 140;
+  game.targetSpeed = Number($('gasSlider').value) || 140;
+  game.risk = 0; game.caught = 0; game.rescueTimer = 0;
+  game.raidTimer = 15; game.raidStop = false;
+  clearGuards();
+  applyCharacterColors();
+  applyLocation();
+  openModal(null);
+}
+
+// Camera Touch / Mouse Orbit
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', e => {
+  if(game.camMode !== 0) return;
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+});
+window.addEventListener('pointermove', e => {
+  if(!dragging || game.camMode !== 0) return;
+  game.camYaw -= (e.clientX - lastX) * 0.007;
+  game.camPitch = Math.max(0.12, Math.min(1.15, game.camPitch + (e.clientY - lastY) * 0.006));
+  lastX = e.clientX; lastY = e.clientY;
+});
+window.addEventListener('pointerup', () => dragging = false);
+
+// UI Events
+$('startBtn').onclick = startRun;
+$('retryBtn').onclick = startRun;
+$('lobbyBtn').onclick = () => { game.active = false; clearGuards(); openModal('lobbyModal'); };
+$('overLobbyBtn').onclick = () => openModal('lobbyModal');
+$('shopBtn').onclick = () => { shopMode = 'shop'; renderShop(); openModal('shopModal'); };
+$('invBtn').onclick = () => { shopMode = 'inv'; renderShop(); openModal('shopModal'); };
+$('closeShopBtn').onclick = () => openModal('lobbyModal');
+$('diffSel').onchange = e => { saveData.diff = e.target.value; persist(); };
+$('locSel').onchange = e => { saveData.loc = e.target.value; persist(); applyLocation(); };
+$('gasSlider').oninput = e => { game.targetSpeed = Number(e.target.value); game.raidStop = false; };
+$('stopBtn').onclick = () => { game.targetSpeed = 0; $('gasSlider').value = 0; };
+$('poseBtn').onclick = () => { game.pose = (game.pose + 1) % POSES.length; refreshUI(); };
+$('carBtn').onclick = () => { game.car = (game.car % 5) + 1; refreshUI(); };
+$('camBtn').onclick = () => { game.camMode = (game.camMode + 1) % CAM_MODES.length; refreshUI(); };
+$('centerBtn').onclick = () => { game.camYaw = 0.55; game.camPitch = 0.38; game.camDist = 13.5; };
+
+$('titleHeader').onclick = () => {
+  titleClicks++;
+  if(titleClicks >= 3){ titleClicks = 0; openModal('promoModal'); }
+};
+$('closePromoBtn').onclick = () => openModal('lobbyModal');
+$('applyPromoBtn').onclick = () => {
+  const c = ($('promoInput').value || '').trim().toUpperCase();
+  if(c === '#CREATE'){
+    if(!saveData.owned.vens.includes('freez')) saveData.owned.vens.push('freez');
+    if(!saveData.owned.acc.includes('sniper')) saveData.owned.acc.push('sniper');
+    saveData.eq.vens = 'freez'; saveData.eq.acc = 'sniper';
+    $('promoStatus').textContent = 'Активирован FREEZ + Снайперка Ледник!';
+  }else if(c === '#OXIDE700'){
+    if(!saveData.owned.vens.includes('oxide')) saveData.owned.vens.push('oxide');
+    if(!saveData.owned.op.includes('oxide_op')) saveData.owned.op.push('oxide_op');
+    saveData.eq.vens = 'oxide'; saveData.eq.op = 'oxide_op';
+    $('promoStatus').textContent = 'Активирован мифический OXIDE ⚡!';
+  }else if(c === '#ADMIN700'){
+    Object.keys(ITEMS).forEach(k => saveData.owned[k] = ITEMS[k].map(x => x.id));
+    saveData.views += 50000; saveData.questDone = true;
+    $('promoStatus').textContent = 'АДМИН-ДОСТУП: открыты все вкладки +50 000 👁!';
+  }else{
+    $('promoStatus').textContent = 'Неверный промокод';
+    return;
+  }
+  persist(); applyCharacterColors(); refreshUI();
+};
+
+$('rescueBtn').onclick = () => {
+  if(game.rescueTimer > 0){
+    game.rescueTimer = 0;
+    game.risk = 40;
+    saveData.views += 150;
+    persist();
+    $('rescueBtn').style.display = 'none';
+  }
+};
+
+$('hitBtn').onclick = () => {
+  if(POSES[game.pose] !== 'Стоя') return;
+  game.hitTimer = 0.45;
+  game.caught = Math.max(0, game.caught - 40);
+  // Knock back closest guard on roof
+  let best = null, bestDist = 999;
+  game.guards.forEach(g => {
+    if(g.state === 'chase' || g.state === 'dragging'){
+      const d = g.mesh.position.distanceTo(vensus.position);
+      if(d < bestDist){ bestDist = d; best = g; }
+    }
+  });
+  if(best && bestDist < 4.5){
+    scene.remove(best.mesh);
+    game.guards = game.guards.filter(x => x !== best);
+    saveData.views += 100;
+    persist();
+    if(game.guards.length === 0){
+      game.raidStop = false;
+      $('alertBanner').style.display = 'none';
+    }
+  }
+};
+
+// Main Simulation Loop
+let lastT = performance.now(), frames = 0, fpsClock = 0;
+function animate(now){
+  const dt = Math.min((now - lastT)/1000, 0.05);
+  lastT = now;
+  frames++; fpsClock += dt;
+  if(fpsClock >= 0.5){
+    $('fpsPill').textContent = Math.round(frames / fpsClock) + ' FPS';
+    frames = 0; fpsClock = 0;
+  }
+
+  // Time of day cycle
+  game.daySec = (game.daySec + dt * 45) % 86400;
+  const hour = (game.daySec / 3600) % 24;
+  const isNight = hour < 6 || hour >= 20;
+  const skyColor = isNight ? 0x060b19 : (saveData.loc === 'snow' ? 0xbfe3f7 : 0x60a5fa);
+  scene.background = new THREE.Color(skyColor);
+  scene.fog.color.setHex(skyColor);
+  sunLight.intensity = isNight ? 0.16 : 0.95;
+  ambientLight.intensity = isNight ? 0.25 : 0.6;
+  trainHeadlight.intensity = isNight ? 2.4 : 0;
+  heliSpot.intensity = isNight ? 2.8 : 0;
+
+  if(game.active){
+    const prevSpeed = game.speed;
+    if(game.raidStop) game.targetSpeed = 0;
+    const accel = game.targetSpeed < game.speed ? 130 : 75;
+    if(game.speed < game.targetSpeed) game.speed = Math.min(game.targetSpeed, game.speed + accel * dt);
+    else game.speed = Math.max(game.targetSpeed, game.speed - accel * dt);
+
+    const isBrakingHard = (prevSpeed - game.speed) > 40 * dt && game.speed > 10;
+    const mult = saveData.diff === 'hard' ? 2 : saveData.diff === 'normal' ? 1.5 : 1;
+    saveData.views += (game.speed / 120) * dt * 8 * mult;
+
+    // Quest check: 20s at 500+ km/h standing
+    if(game.speed >= 500 && POSES[game.pose] === 'Стоя'){
+      game.stand500 += dt;
+      if(game.stand500 >= 20 && !saveData.questDone){
+        saveData.questDone = true;
+        if(!saveData.owned.vens.includes('fire')) saveData.owned.vens.push('fire');
+        saveData.eq.vens = 'fire';
+        persist(); applyCharacterColors();
+      }
+    }
+
+    // Train pitch & joint shake physics
+    const shake = (game.speed / 700) * 0.03 * Math.sin(now * 0.045);
+    const brakePitch = isBrakingHard ? -0.018 : 0;
+    trainGroup.position.y = shake;
+    trainGroup.rotation.z = brakePitch;
+
+    // Sparks when braking
+    if(isBrakingHard && Math.random() < 0.7){
+      const sp = game.sparks.find(s => s.life <= 0);
+      if(sp){
+        sp.life = 0.35;
+        sp.mesh.visible = true;
+        sp.mesh.position.set((Math.random()-0.5)*14, 0.45, Math.random()<0.5?-0.75:0.75);
+        sp.vx = -4 - Math.random()*5;
+        sp.vy = 1.5 + Math.random()*2.5;
+        sp.vz = (Math.random()-0.5)*2;
+      }
+    }
+
+    // Slip risk & Rescue QTE -> Game Over
+    const poseFactor = [0.15, 0.55, 1.25, 2.35][game.pose];
+    const iceFactor = saveData.loc === 'snow' ? 1.3 : 1.0;
+    if(game.rescueTimer > 0){
+      game.rescueTimer -= dt;
+      $('rescueBtn').style.display = 'inline-block';
+      $('alertBanner').style.display = 'block';
+      $('alertBanner').textContent = `🆘 НАПАРНИК НА КРАЮ! Спасите за ${game.rescueTimer.toFixed(1)}с!`;
+      if(game.rescueTimer <= 0) triggerGameOver('Срыв с крыши — не успели помочь напарнику');
+    }else{
+      $('rescueBtn').style.display = 'none';
+      if(game.speed > 260) game.risk = Math.min(100, game.risk + dt * poseFactor * iceFactor * (game.speed / 260));
+      else game.risk = Math.max(0, game.risk - dt * 9);
+      if(game.risk >= 100) game.rescueTimer = 2.5;
+    }
+
+    // Guard Raid Spawner
+    if(game.guards.length === 0 && game.rescueTimer <= 0){
+      game.raidTimer -= dt;
+      if(game.raidTimer <= 0){
+        game.raidTimer = saveData.diff === 'hard' ? 18 : 24;
+        game.raidStop = true;
+        $('gasSlider').value = 0;
+        spawnGuards();
+      }
+    }
+
+    // Update Guards (Climb ONLY when train speed === 0, pick closest victim, drag to edge with 4s countdown)
+    let bannerSet = game.rescueTimer > 0;
+    if(game.raidStop && !bannerSet){
+      $('alertBanner').style.display = 'block';
+      $('alertBanner').textContent = game.speed > 0.5
+        ? '⚠️ ОХРАНА ОСТАНАВЛИВАЕТ СОСТАВ!'
+        : '🚨 ОХРАНА ЛЕЗЕТ ПО БОКОВОЙ ЛЕСТНИЦЕ!';
+      bannerSet = true;
+    }
+
+    game.guards.forEach(g => {
+      g.phase += dt * 9;
+      if(g.mesh.userData.flash) g.mesh.userData.flash.intensity = isNight ? 2.2 : 0;
+
+      // If player accelerates while guards are still on ground/ladder, guards drop off
+      if(game.speed > 5 && (g.state === 'waiting_stop' || g.state === 'climbing')){
+        scene.remove(g.mesh);
+        g.removed = true;
+        return;
+      }
+
+      if(g.state === 'waiting_stop'){
+        poseCharacter(g.mesh, 3, 0, 0, false, false);
+        if(game.speed <= 0.2) g.state = 'climbing';
+      }else if(g.state === 'climbing'){
+        // Climb vertically along side ladder outside train wall (+z = 1.35)
+        g.climbY += dt * 1.45;
+        g.mesh.position.set(g.mesh.position.x, g.climbY, 1.35);
+        g.mesh.rotation.y = Math.PI/2;
+        poseCharacter(g.mesh, 3, 0, g.phase, true, false);
+        if(g.climbY >= 3.24){
+          g.mesh.position.set(g.mesh.position.x, 3.24, 0.75);
+          g.state = 'chase';
+        }
+      }else if(g.state === 'chase'){
+        // Pick closest victim between Operator and Vensus!
+        const dOp = g.mesh.position.distanceTo(operator.position);
+        const dVen = g.mesh.position.distanceTo(vensus.position);
+        g.target = dOp <= dVen ? operator : vensus;
+        const dir = new THREE.Vector3().subVectors(g.target.position, g.mesh.position);
+        dir.y = 0;
+        const dist = dir.length();
+        if(dist > 0.65){
+          dir.normalize();
+          g.mesh.position.addScaledVector(dir, dt * 2.1);
+          g.mesh.rotation.y = Math.atan2(-dir.z, dir.x);
+          poseCharacter(g.mesh, 3, 0, g.phase, true, false);
+        }else{
+          g.state = 'dragging';
+          g.grabTimer = 4.0;
+        }
+      }else if(g.state === 'dragging'){
+        g.grabTimer -= dt;
+        game.caught = Math.min(100, ((4.0 - g.grabTimer) / 4.0) * 100);
+        // Drag victim toward side ladder edge (+z = 1.15)
+        const edgeZ = Math.min(1.15, g.mesh.position.z + dt * 0.22);
+        g.mesh.position.z = edgeZ;
+        g.mesh.rotation.y = -Math.PI/2;
+        poseCharacter(g.mesh, 3, 0, g.phase, true, false);
+        if(g.target){
+          g.target.position.set(g.mesh.position.x - 0.35, 3.24, edgeZ + 0.15);
+          poseCharacter(g.target, 3, 0, 0, false, true);
+        }
+        const who = g.target === operator ? 'ОПЕРАТОРА' : 'ВЕНСУСА';
+        $('alertBanner').style.display = 'block';
+        $('alertBanner').textContent = `🚨 СХВАТИЛИ ${who}! Отбейте за ${Math.max(0, g.grabTimer).toFixed(1)}с!`;
+        bannerSet = true;
+        if(g.grabTimer <= 0){
+          triggerGameOver(`Охрана стащила ${who.toLowerCase()} с крыши поезда`);
+        }
+      }
+    });
+    game.guards = game.guards.filter(g => !g.removed);
+    if(!bannerSet && game.guards.length === 0) $('alertBanner').style.display = 'none';
+  }
+
+  // Update Sparks
+  game.sparks.forEach(s => {
+    if(s.life > 0){
+      s.life -= dt;
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.position.y += s.vy * dt;
+      s.mesh.position.z += s.vz * dt;
+      s.vy -= 9.8 * dt;
+      if(s.life <= 0) s.mesh.visible = false;
+    }
+  });
+
+  // Environment Scroll (Train moves left -> right, so world scrolls right -> left)
+  const worldVel = (game.speed / 3.6) * 0.35;
+  game.scroll += worldVel * dt;
+  ties.forEach(t => { t.position.x -= worldVel * dt; if(t.position.x < -54) t.position.x += 108; });
+  poles.forEach(p => { p.position.x -= worldVel * dt; if(p.position.x < -99) p.position.x += 198; });
+  trees.forEach(tr => { tr.position.x -= worldVel * dt; if(tr.position.x < -90) tr.position.x += 180; });
+
+  oppTrain.position.x -= (worldVel + 18) * dt;
+  if(oppTrain.position.x < -110) oppTrain.position.x = 85;
+
+  // Helicopter hover & visibility by difficulty
+  heli.visible = saveData.diff !== 'easy';
+  if(heli.visible){
+    mainRotor.rotation.y += dt * 28;
+    heli.position.x = Math.sin(now * 0.0012) * 4.5;
+    heli.position.y = 12.2 + Math.cos(now * 0.002) * 0.4;
+  }
+
+  // Position Vensus & Operator on current car roof (unless being dragged)
+  const activeCarX = (3 - game.car) * (carLen + carGap);
+  const windTilt = (game.speed / 700) * 0.32;
+  const anyDragged = game.guards.some(g => g.state === 'dragging');
+
+  if(!anyDragged){
+    vensus.position.set(activeCarX + 1.1, 3.24 + trainGroup.position.y, 0);
+    operator.position.set(activeCarX - 0.85, 3.24 + trainGroup.position.y, 0.15);
+    poseCharacter(vensus, game.pose, windTilt, now*0.01, false, false);
+    poseCharacter(operator, Math.min(game.pose, 2), windTilt*0.7, now*0.01, false, false);
+  }
+  vensus.rotation.y = 0; // Facing forward (+x)
+  operator.rotation.y = 0; // Facing Vensus & forward (+x)
+
+  // Kick animation
+  if(game.hitTimer > 0){
+    game.hitTimer -= dt;
+    vensus.userData.legR.rotation.z = 1.65;
+    vensus.userData.pelvis.rotation.y = 0.6;
+  }
+
+  // Camera Modes + Dynamic Speed FOV
+  const targetFov = 52 + (game.speed / 700) * 14;
+  camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
+  camera.updateProjectionMatrix();
+
+  const focusX = activeCarX + 0.2;
+  if(game.camMode === 0){ // Free Orbit 3D
+    const cx = focusX + Math.sin(game.camYaw) * Math.cos(game.camPitch) * game.camDist;
+    const cy = 3.6 + Math.sin(game.camPitch) * game.camDist;
+    const cz = Math.cos(game.camYaw) * Math.cos(game.camPitch) * game.camDist;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(focusX, 3.3, 0);
+  }else if(game.camMode === 1){ // From Operator (Close-up on Vensus)
+    camera.position.set(operator.position.x + 0.3, operator.position.y + 1.25, operator.position.z + 0.25);
+    camera.lookAt(vensus.position.x + 0.6, vensus.position.y + 1.1, 0);
+  }else{ // First-person from Vensus looking forward (+x)
+    const eyeH = [0.42, 0.72, 1.05, 1.52][game.pose];
+    camera.position.set(vensus.position.x + 0.22, vensus.position.y + eyeH, vensus.position.z);
+    camera.lookAt(vensus.position.x + 18, vensus.position.y + eyeH - 0.35, 0);
+  }
+
+  if(game.active) refreshUI();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+applyCharacterColors();
+applyLocation();
+refreshUI();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
