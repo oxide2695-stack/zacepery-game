@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a0a0f">
+<title>Зацеперы 700 — 3D 120 FPS</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#0a0a0f;color:#fff;font-family:system-ui,-apple-system,sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;width:100%}
+#view{position:relative;flex:1;min-height:0;background:#0d131f;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000}
+.pill{background:rgba(10,12,18,.75);border:1px solid rgba(255,255,255,.15);padding:4px 9px;border-radius:12px;display:flex;gap:8px;align-items:center}
+#alert{position:absolute;top:40px;left:50%;transform:translateX(-50%);background:rgba(220,38,38,.9);padding:4px 12px;border-radius:10px;font-size:12px;font-weight:800;display:none;white-space:nowrap}
+#panel{background:#12151f;border-top:1px solid #252a3a;padding:8px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.row{display:flex;gap:6px;align-items:center}
+button,select{background:#1e2333;color:#fff;border:1px solid #32394f;border-radius:8px;padding:7px 8px;font-size:12px;font-weight:700;cursor:pointer;flex:1;min-width:0;text-align:center}
+button:active{transform:scale(.97);background:#2a3147}
+button.on{background:#2563eb;border-color:#60a5fa}
+button.red{background:#dc2626;border-color:#f87171}
+#spdBox{display:flex;align-items:center;gap:8px;background:#181c29;padding:6px 10px;border-radius:10px;border:1px solid #282e42}
+#spdVal{font-size:18px;font-weight:900;min-width:86px;color:#38bdf8}
+input[type=range]{flex:1;accent-color:#38bdf8;height:24px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11px;text-align:center}
+.stat{background:#181c29;padding:5px;border-radius:8px;border:1px solid #262c3d}
+.stat b{display:block;font-size:13px;margin-top:1px}
+#opts{display:none;flex-direction:column;gap:6px;background:#161a26;padding:8px;border-radius:10px;border:1px solid #2c3347;max-height:36dvh;overflow-y:auto}
+#opts.open{display:flex}
+.modal{position:fixed;inset:0;background:rgba(6,8,14,.95);z-index:20;display:flex;flex-direction:column;padding:14px;overflow-y:auto}
+.modal.hide{display:none}
+.mHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.mHead h2{font-size:18px}
+.closeBtn{flex:0 0 36px;background:#dc2626;border:none;font-size:16px}
+#lobby{justify-content:center;align-items:center;text-align:center;gap:14px}
+#title{font-size:28px;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#38bdf8,#818cf8,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;cursor:pointer}
+.bigBtn{width:100%;max-width:300px;padding:14px;font-size:16px;background:linear-gradient(135deg,#2563eb,#4f46e5);border:none;border-radius:14px;box-shadow:0 4px 16px rgba(37,99,235,.4)}
+.menuGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:300px}
+.cardGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.card{background:#161b28;border:2px solid #2e364f;border-radius:12px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.card canvas{width:96px;height:96px;background:#0d111a;border-radius:8px}
+.rar{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;text-transform:uppercase}
+.r-common{background:#334155;color:#cbd5e1}
+.r-rare{background:#1d4ed8;color:#bfdbfe}
+.r-epic{background:#7e22ce;color:#e9d5ff}
+.r-legend{background:#b45309;color:#fef08a}
+.r-myth{background:#047857;color:#6ee7b7;box-shadow:0 0 8px #10b981}
+.r-excl{background:#0369a1;color:#bae6fd;box-shadow:0 0 8px #38bdf8}
+.qItem{background:#161b28;border:1px solid #2c344a;border-radius:10px;padding:10px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+.bar{height:8px;background:#0b0e17;border-radius:4px;overflow:hidden}
+.bar div{height:100%;background:#38bdf8;transition:width .2s}
+#promoBox{display:none;gap:6px;width:100%;max-width:300px}
+#promoBox input{flex:1;background:#161b28;border:1px solid #38bdf8;color:#fff;padding:8px;border-radius:8px;font-weight:700;text-align:center}
+@media(orientation:landscape){#app{flex-direction:row}#panel{width:310px;border-top:none;border-left:1px solid #252a3a;overflow-y:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <div class="pill"><span id="fpsTxt">120 FPS</span><span>👁 <b id="viewsHud">0</b></span></div>
+      <div class="pill"><span>Вагон <b id="carHud">1/5</b></span><span>Срыв: <b id="riskHud" style="color:#4ade80">0%</b></span></div>
+    </div>
+    <div id="alert">⚠ ВНИМАНИЕ!</div>
+  </div>
+  <div id="panel">
+    <div id="spdBox">
+      <div id="spdVal">0 км/ч</div>
+      <input type="range" id="thr" min="0" max="700" value="0">
+      <button class="red" id="brkBtn" style="flex:0 0 64px">СТОП</button>
+    </div>
+    <div class="stats">
+      <div class="stat">Падения<b id="fallHud">0</b></div>
+      <div class="stat">Нагрев рельс<b id="heatHud">0%</b></div>
+      <div class="stat">Поза: <b id="poseHud">Лёжа</b></div>
+    </div>
+    <div class="row">
+      <button id="poseBtn">🧍 Поза</button>
+      <button id="carBtn">🏃 Вагон</button>
+      <button id="fightBtn">👊 Отбить</button>
+      <button id="optBtn">⚙ Опции</button>
+      <button id="homeBtn" style="flex:0 0 38px">🏠</button>
+    </div>
+    <div id="opts">
+      <div class="row">
+        <button id="camBtn">🎥 Вид: 3D</button>
+        <button id="fltBtn">🎞 Фильтр: Нет</button>
+        <button id="slowBtn">⏳ Slow-Mo</button>
+      </div>
+      <div class="row">
+        <button id="autoBtn">🤖 Авто</button>
+        <button id="vibBtn" class="on">📳 Вибро</button>
+        <button id="fsBtn">⛶ Экран</button>
+      </div>
+      <div class="row">
+        <select id="locSel">
+          <option value="forest">🌲 Опасный лес</option>
+          <option value="fear">🌪 Страх венсуса</option>
+          <option value="snow">❄️ Зимний перевал</option>
+        </select>
+        <select id="wthSel">
+          <option value="clear">☀️ Ясно</option>
+          <option value="cloud">☁️ Облачно</option>
+          <option value="rain">🌧 Дождь</option>
+          <option value="storm">⚡ Гроза</option>
+          <option value="snowfall">🌨 Снегопад</option>
+        </select>
+      </div>
+      <div class="row">
+        <select id="timeSel">
+          <option value="day">День</option>
+          <option value="morning">Утро</option>
+          <option value="noon">Полдень</option>
+          <option value="evening">Вечер</option>
+          <option value="night">Ночь</option>
+          <option value="midnight">Полночь</option>
+        </select>
+        <select id="fpsSel">
+          <option value="auto">Авто-FPS</option>
+          <option value="60">60 FPS</option>
+          <option value="120" selected>120 FPS</option>
+          <option value="0">Native Max</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="lobby">
+  <div id="title">ЗАЦЕПЕРЫ 700</div>
+  <div style="color:#94a3b8;font-size:13px">3D Изометрия • 120 FPS • Просмотры: <b id="viewsLob" style="color:#38bdf8">0</b> 👁</div>
+  <div style="font-size:13px">Облик: <b id="curSkinTxt" style="color:#f472b6">Чёрный стелс</b></div>
+  <div id="promoBox">
+    <input id="promoIn" placeholder="СЕКРЕТНЫЙ КОД">
+    <button id="promoOk" style="flex:0 0 70px;background:#059669">ОК</button>
+  </div>
+  <button class="bigBtn" id="playBtn">▶ НАЧАТЬ ЗАЕЗД</button>
+  <div class="menuGrid">
+    <button id="qOpenBtn">📋 Задания</button>
+    <button id="sOpenBtn">🛒 Магазин</button>
+    <button id="iOpenBtn" style="grid-column:span 2">🎒 Инвентарь обликов</button>
+  </div>
+</div>
+
+<div class="modal hide" id="qModal">
+  <div class="mHead"><h2>📋 Задания</h2><button class="closeBtn" onclick="closeMod('qModal')">✕</button></div>
+  <div id="qList"></div>
+</div>
+
+<div class="modal hide" id="sModal">
+  <div class="mHead"><h2>🛒 Магазин (<span id="viewsShop">0</span> 👁)</h2><button class="closeBtn" onclick="closeMod('sModal')">✕</button></div>
+  <div class="cardGrid" id="sList"></div>
+</div>
+
+<div class="modal hide" id="iModal">
+  <div class="mHead"><h2>🎒 Инвентарь</h2><button class="closeBtn" onclick="closeMod('iModal')">✕</button></div>
+  <div class="cardGrid" id="iList"></div>
+</div>
+
+<script>
+const SKINS = [
+  {id:'stealth',name:'Чёрный стелс',rar:'Обычный',rc:'r-common',price:0,suit:'#18181b',trim:'#3f3f46',cap:'#09090b',eye:'#e4e4e7',trail:'#94a3b8'},
+  {id:'ghost',name:'Призрак',rar:'Редкий',rc:'r-rare',price:1200,suit:'#cbd5e1',trim:'#f8fafc',cap:'#94a3b8',eye:'#38bdf8',trail:'#e2e8f0',alpha:0.75},
+  {id:'cyber',name:'Киберпанк',rar:'Эпический',rc:'r-epic',price:3000,suit:'#1e1b4b',trim:'#ec4899',cap:'#312e81',eye:'#22d3ee',trail:'#f472b6'},
+  {id:'gold',name:'Золотой VIP',rar:'Легендарный',rc:'r-legend',price:6500,suit:'#1c1917',trim:'#facc15',cap:'#ca8a04',eye:'#fef08a',trail:'#fde047'},
+  {id:'fire',name:'Огненный',rar:'Легендарный',rc:'r-legend',price:-1,suit:'#7f1d1d',trim:'#f97316',cap:'#991b1b',eye:'#fef08a',trail:'#fb923c',fire:true},
+  {id:'freez',name:'FREEZ',rar:'Эксклюзив',rc:'r-excl',price:-2,suit:'#e0f2fe',trim:'#0284c7',cap:'#bae6fd',eye:'#38bdf8',trail:'#7dd3fc',sniper:true},
+  {id:'oxide',name:'OXIDE ⚡',rar:'Мифический',rc:'r-myth',price:-2,suit:'#090d16',trim:'#10b981',cap:'#064e3b',eye:'#34d399',trail:'#10b981',lightning:true}
+];
+
+const QUESTS = [
+  {id:'dist',txt:'Проехать 5 000 метров',goal:5000,rew:800},
+  {id:'spd300',txt:'Разогнаться до 300 км/ч',goal:300,rew:600},
+  {id:'spd700',txt:'Достичь 700 км/ч',goal:700,rew:2000},
+  {id:'guard',txt:'Сбежать от охраны (3 раза)',goal:3,rew:1500},
+  {id:'stand500',txt:'Продержаться 20 сек на 500+ км/ч стоя',goal:20,rew:0,skin:'fire'}
+];
+
+let save = JSON.parse(localStorage.getItem('zac700_v5')||'null') || {
+  views:0, owned:['stealth'], cur:'stealth',
+  qProg:{dist:0,spd300:0,spd700:0,guard:0,stand500:0}, qDone:{}
+};
+function persist(){localStorage.setItem('zac700_v5',JSON.stringify(save));updateUI();}
+
+const c = document.getElementById('c'), ctx = c.getContext('2d',{alpha:false});
+let W=800, H=600, dpr=1, qual=1;
+function resize(){
+  const r = c.parentElement.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio||1, qual===0?1:1.5);
+  W = Math.max(100, Math.floor(r.width*dpr));
+  H = Math.max(100, Math.floor(r.height*dpr));
+  c.width = W; c.height = H;
+}
+window.addEventListener('resize', resize); resize();
+
+const POSES = ['Лёжа','На четвереньках','Сидя','Стоя'];
+const FLTS = ['Нет','VHS','Ночное','Рыбий глаз'];
+let st = {
+  run:false, spd:0, target:0, dist:0, car:1, pose:0,
+  heat:0, falls:0, risk:0, fallenT:0,
+  tunnel:0, tunnelNext:1800,
+  oncoming:null, oncNext:2500,
+  guards:[], heli:0,
+  cam1st:false, flt:0, slow:false, auto:false, vib:true,
+  loc:'forest', wth:'clear', time:'day',
+  fpsMode:'120', fps:120, frames:0, fpsT:0,
+  shake:0, sparks:[], snow:[], standTimer:0
+};
+
+function vib(ms){if(st.vib && navigator.vibrate) try{navigator.vibrate(ms);}catch(e){}}
+function showAlert(txt){
+  const el=document.getElementById('alert');
+  el.textContent=txt; el.style.display='block';
+  clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',2200);
+}
+
+function drawChar(g, x, y, s, skin, pose, t, role){
+  g.save();
+  g.translate(x, y);
+  if(skin.alpha) g.globalAlpha = skin.alpha;
+  const h = [12,20,28,40][pose]*s;
+  const w = [34,26,18,14][pose]*s;
+  const sway = (st.spd>250 ? Math.sin(t*28)*((st.spd-250)/450)*(pose+1)*2.2 : 0)*s;
+
+  // Aura / Effects
+  if(skin.fire){
+    g.fillStyle='rgba(249,115,22,0.35)';
+    g.beginPath(); g.arc(sway, -h*0.5, w*0.9, 0, Math.PI*2); g.fill();
+  }
+  if(skin.lightning && st.spd>250){
+    g.strokeStyle='#34d399'; g.lineWidth=2*s;
+    g.beginPath(); g.moveTo(-w,-h*0.4); g.lineTo(-w-12*s,-h*0.7); g.lineTo(-w-4*s,-h*0.2); g.stroke();
+  }
+
+  // Body (3D block)
+  g.fillStyle = skin.suit;
+  g.strokeStyle = skin.trim;
+  g.lineWidth = 2*s;
+  g.beginPath();
+  g.roundRect(-w*0.5+sway, -h, w, h, 4*s);
+  g.fill(); g.stroke();
+
+  // Sniper rifle on back for FREEZ
+  if(skin.sniper){
+    g.save();
+    g.translate(sway, -h*0.55);
+    g.rotate(-0.45);
+    g.fillStyle='#bae6fd'; g.strokeStyle='#0369a1'; g.lineWidth=1.5*s;
+    g.fillRect(-16*s, -2*s, 32*s, 4*s); g.strokeRect(-16*s, -2*s, 32*s, 4*s);
+    g.fillStyle='#0284c7'; g.fillRect(-4*s, -5*s, 10*s, 3*s);
+    g.restore();
+  }
+
+  // Head + Cap + Mask
+  const hx = (pose===0 ? w*0.38 : sway*1.2);
+  const hy = (pose===0 ? -h-4*s : -h-7*s);
+  g.fillStyle = skin.suit;
+  g.beginPath(); g.arc(hx, hy, 7*s, 0, Math.PI*2); g.fill(); g.stroke();
+  // Cap
+  g.fillStyle = skin.cap;
+  g.fillRect(hx-6*s, hy-7*s, 14*s, 4*s);
+  g.fillRect(hx+4*s, hy-5*s, 7*s, 2*s);
+  // Glowing Eyes
+  g.fillStyle = skin.eye;
+  g.fillRect(hx+2*s, hy-2*s, 4*s, 2.5*s);
+
+  // Camera for Operator
+  if(role==='op'){
+    g.fillStyle='#38bdf8';
+    g.fillRect(hx+7*s, hy, 5*s, 4*s);
+  }
+  g.restore();
+}
+
+function renderPreview(cv, skin){
+  const g = cv.getContext('2d');
+  g.clearRect(0,0,96,96);
+  g.fillStyle='#0f172a'; g.fillRect(0,0,96,96);
+  g.fillStyle='#334155'; g.fillRect(10,74,76,12);
+  drawChar(g, 48, 74, 1.35, skin, 3, 1, 'ven');
+}
+
+function updateUI(){
+  document.getElementById('viewsHud').textContent = Math.floor(save.views);
+  document.getElementById('viewsLob').textContent = Math.floor(save.views);
+  document.getElementById('viewsShop').textContent = Math.floor(save.views);
+  const sk = SKINS.find(x=>x.id===save.cur)||SKINS[0];
+  document.getElementById('curSkinTxt').textContent = sk.name;
+}
+
+function buildLists(){
+  const ql = document.getElementById('qList'); ql.innerHTML='';
+  QUESTS.forEach(q=>{
+    const p = Math.min(q.goal, save.qProg[q.id]||0);
+    const done = save.qDone[q.id];
+    const ready = p>=q.goal && !done;
+    const div = document.createElement('div'); div.className='qItem';
+    div.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:13px"><b>${q.txt}</b><span>${Math.floor(p)}/${q.goal}</span></div>
+      <div class="bar"><div style="width:${(p/q.goal)*100}%"></div></div>
+      <button class="${ready?'on':''}" ${ready?'':'disabled'}>${done?'✅ Получено':(ready?(q.skin?'🎁 Забрать скин Огненный':'🎁 Забрать +'+q.rew+' 👁'):(q.skin?'Награда: Легендарный скин':'Награда: '+q.rew+' 👁'))}</button>`;
+    if(ready) div.querySelector('button').onclick=()=>{
+      save.qDone[q.id]=true;
+      if(q.skin){ if(!save.owned.includes(q.skin)) save.owned.push(q.skin); save.cur=q.skin; }
+      else save.views+=q.rew;
+      persist(); buildLists();
+    };
+    ql.appendChild(div);
+  });
+
+  const sl = document.getElementById('sList'); sl.innerHTML='';
+  SKINS.forEach(s=>{
+    const owned = save.owned.includes(s.id);
+    if(s.price===-2 && !owned) return;
+    const div = document.createElement('div'); div.className='card';
+    div.innerHTML = `<span class="rar ${s.rc}">${s.rar}</span><canvas width="96" height="96"></canvas><b style="font-size:13px">${s.name}</b>
+      <button class="${save.cur===s.id?'on':''}">${save.cur===s.id?'Надето':(owned?'Надеть':(s.price===-1?'За квест':s.price+' 👁'))}</button>`;
+    renderPreview(div.querySelector('canvas'), s);
+    const btn = div.querySelector('button');
+    if(s.price===-1 && !owned) btn.disabled=true;
+    btn.onclick=()=>{
+      if(owned){ save.cur=s.id; persist(); buildLists(); }
+      else if(s.price>0 && save.views>=s.price){ save.views-=s.price; save.owned.push(s.id); save.cur=s.id; persist(); buildLists(); }
+    };
+    sl.appendChild(div);
+  });
+
+  const il = document.getElementById('iList'); il.innerHTML='';
+  SKINS.filter(s=>save.owned.includes(s.id)).forEach(s=>{
+    const div = document.createElement('div'); div.className='card';
+    div.innerHTML = `<span class="rar ${s.rc}">${s.rar}</span><canvas width="96" height="96"></canvas><b style="font-size:13px">${s.name}</b>
+      <button class="${save.cur===s.id?'on':''}">${save.cur===s.id?'Выбрано':'Выбрать'}</button>`;
+    renderPreview(div.querySelector('canvas'), s);
+    div.querySelector('button').onclick=()=>{ save.cur=s.id; persist(); buildLists(); };
+    il.appendChild(div);
+  });
+}
+
+function closeMod(id){document.getElementById(id).classList.add('hide');}
+document.getElementById('playBtn').onclick=()=>{document.getElementById('lobby').classList.add('hide');st.run=true;};
+document.getElementById('homeBtn').onclick=()=>{st.run=false;persist();document.getElementById('lobby').classList.remove('hide');};
+document.getElementById('qOpenBtn').onclick=()=>{buildLists();document.getElementById('qModal').classList.remove('hide');};
+document.getElementById('sOpenBtn').onclick=()=>{buildLists();document.getElementById('sModal').classList.remove('hide');};
+document.getElementById('iOpenBtn').onclick=()=>{buildLists();document.getElementById('iModal').classList.remove('hide');};
+
+let taps=0, tapT=0;
+document.getElementById('title').onclick=()=>{
+  const now=Date.now(); if(now-tapT>1500) taps=0; tapT=now; taps++;
+  if(taps>=3){ document.getElementById('promoBox').style.display='flex'; taps=0; }
+};
+document.getElementById('promoOk').onclick=()=>{
+  const code = document.getElementById('promoIn').value.trim().toUpperCase();
+  if(code==='#CREATE'){
+    if(!save.owned.includes('freez')) save.owned.push('freez');
+    save.cur='freez'; persist(); alert('Разблокирован эксклюзивный скин FREEZ!');
+  } else if(code==='#OXIDE700'){
+    if(!save.owned.includes('oxide')) save.owned.push('oxide');
+    save.cur='oxide'; persist(); alert('Разблокирован мифический скин OXIDE ⚡!');
+  } else alert('Неверный код');
+  document.getElementById('promoIn').value='';
+};
+
+const thr = document.getElementById('thr');
+thr.oninput=()=>{st.target=+thr.value; st.auto=false; document.getElementById('autoBtn').classList.remove('on');};
+document.getElementById('brkBtn').onclick=()=>{st.target=0; thr.value=0; st.auto=false; document.getElementById('autoBtn').classList.remove('on'); vib(60);};
+document.getElementById('poseBtn').onclick=()=>{st.pose=(st.pose+1)%4; document.getElementById('poseHud').textContent=POSES[st.pose];};
+document.getElementById('carBtn').onclick=()=>{
+  st.car = st.car>=5 ? 1 : st.car+1;
+  document.getElementById('carHud').textContent = st.car+'/5';
+  vib(25);
+};
+document.getElementById('fightBtn').onclick=()=>{
+  if(st.guards.length){ st.guards.pop(); vib(40); showAlert('👊 Охранник отбит!'); }
+};
+document.getElementById('optBtn').onclick=()=>document.getElementById('opts').classList.toggle('open');
+document.getElementById('camBtn').onclick=(e)=>{st.cam1st=!st.cam1st; e.target.textContent=st.cam1st?'🎥 Вид: 1-е':'🎥 Вид: 3D';};
+document.getElementById('fltBtn').onclick=(e)=>{st.flt=(st.flt+1)%4; e.target.textContent='🎞 Фильтр: '+FLTS[st.flt];};
+document.getElementById('slowBtn').onclick=(e)=>{st.slow=!st.slow; e.target.classList.toggle('on',st.slow);};
+document.getElementById('autoBtn').onclick=(e)=>{st.auto=!st.auto; e.target.classList.toggle('on',st.auto);};
+document.getElementById('vibBtn').onclick=(e)=>{st.vib=!st.vib; e.target.classList.toggle('on',st.vib);};
+document.getElementById('fsBtn').onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});else document.exitFullscreen().catch(()=>{});};
+document.getElementById('locSel').onchange=(e)=>{st.loc=e.target.value; if(st.loc==='snow'){st.wth='snowfall';document.getElementById('wthSel').value='snowfall';}};
+document.getElementById('wthSel').onchange=(e)=>st.wth=e.target.value;
+document.getElementById('timeSel').onchange=(e)=>st.time=e.target.value;
+document.getElementById('fpsSel').onchange=(e)=>st.fpsMode=e.target.value;
+
+for(let i=0;i<70;i++) st.snow.push({x:Math.random(),y:Math.random(),r:1+Math.random()*2,s:0.3+Math.random()});
+
+function step(dt){
+  if(!st.run) return;
+  if(st.slow) dt *= 0.35;
+
+  if(st.auto){
+    st.target = st.tunnel>0 ? 420 : 620;
+    thr.value = Math.round(st.target);
+  }
+  const acc = st.target > st.spd ? 95 : 140;
+  if(st.spd < st.target) st.spd = Math.min(st.target, st.spd + acc*dt);
+  else st.spd = Math.max(st.target, st.spd - acc*dt);
+
+  const mps = st.spd / 3.6;
+  st.dist += mps * dt;
+  save.views += (st.spd * 0.045) * dt;
+
+  // Quests progress
+  save.qProg.dist = Math.max(save.qProg.dist, st.dist);
+  save.qProg.spd300 = Math.max(save.qProg.spd300, st.spd);
+  save.qProg.spd700 = Math.max(save.qProg.spd700, st.spd);
+  if(st.spd>=500 && st.pose===3 && st.fallenT<=0){
+    st.standTimer += dt;
+    save.qProg.stand500 = Math.max(save.qProg.stand500, st.standTimer);
+  } else st.standTimer = 0;
+
+  // Rail heat
+  if(st.spd>580) st.heat = Math.min(100, st.heat + (st.spd-580)*0.12*dt);
+  else st.heat = Math.max(0, st.heat - 18*dt);
+
+  // Vensus fall risk
+  const iceMult = st.loc==='snow' ? 1.35 : 1.0;
+  const poseFactor = [0.05, 0.25, 0.55, 1.0][st.pose];
+  const baseRisk = st.spd>180 ? Math.min(95, ((st.spd-180)/520)*75*poseFactor*iceMult) : 0;
+  st.risk = Math.round(baseRisk);
+  if(st.fallenT>0){
+    st.fallenT -= dt;
+  } else if(st.risk>15 && Math.random() < (st.risk/100)*0.14*dt){
+    st.falls++; st.fallenT=2.5; vib([80,40,80]); showAlert('⚠ ВЕНСУС СОРВАЛСЯ! Возвращается...');
+  }
+
+  // Tunnels
+  if(st.tunnel>0){ st.tunnel -= mps*dt; }
+  else if(st.dist > st.tunnelNext){ st.tunnel = 650; st.tunnelNext = st.dist + 2200 + Math.random()*1200; showAlert('🚇 ВЪЕЗД В ТОННЕЛЬ!'); }
+
+  // Oncoming long train (never in tunnel)
+  if(st.tunnel<=0 && !st.oncoming && st.dist>st.oncNext && st.spd>100){
+    st.oncoming = {x: W*1.3, len: 5};
+    st.oncNext = st.dist + 2600 + Math.random()*1500;
+    showAlert('🚆 ВСТРЕЧНЫЙ СОСТАВ!'); vib(50);
+  }
+  if(st.oncoming){
+    st.oncoming.x -= (mps*18 + 650*dpr)*dt;
+    if(st.oncoming.x < -W*1.6) st.oncoming = null;
+  }
+
+  // Guards & Helicopter
+  if(st.spd<15 && st.dist>80 && st.guards.length<2 && Math.random()<0.6*dt){
+    st.guards.push({car:5, prog:0});
+    showAlert('🔦 ОХРАНА ЛЕЗЕТ НА КРЫШУ!'); vib(70);
+  }
+  if(st.guards.length>0){
+    if(st.spd>160){
+      st.guards=[]; st.heli=8; save.qProg.guard=(save.qProg.guard||0)+1;
+      showAlert('🚁 ОТРЫВ! ВЕРТОЛЁТ В ПОГОНЕ!');
+    } else {
+      st.guards.forEach(g=>{
+        g.prog += 0.28*dt;
+        if(g.prog>=1){ g.prog=0; g.car--; }
+      });
+      if(st.guards.some(g=>g.car<=st.car)){
+        st.guards=[]; st.spd=0; st.target=0; thr.value=0; showAlert('🚨 ПОЙМАЛИ! Сброс скорости'); vib(150);
+      }
+    }
+  }
+  if(st.heli>0) st.heli -= dt;
+
+  // Sparks
+  if(st.spd>220 && Math.random()<0.6){
+    st.sparks.push({x:W*0.42, y:H*0.54, vx:-180-Math.random()*220, vy:(Math.random()-0.5)*90, l:0.35});
+  }
+  st.sparks.forEach(p=>{p.x+=p.vx*dt*dpr; p.y+=p.vy*dt*dpr; p.l-=dt;});
+  st.sparks = st.sparks.filter(p=>p.l>0);
+
+  document.getElementById('spdVal').textContent = Math.round(st.spd)+' км/ч';
+  document.getElementById('fallHud').textContent = st.falls;
+  document.getElementById('heatHud').textContent = Math.round(st.heat)+'%';
+  const rk = document.getElementById('riskHud');
+  rk.textContent = st.risk+'%';
+  rk.style.color = st.risk>50?'#f87171':(st.risk>20?'#facc15':'#4ade80');
+  updateUI();
+}
+
+function drawScene(t){
+  const skyColors = {
+    day:['#1e3a8a','#60a5fa'], morning:['#7c2d12','#fb923c'], noon:['#0284c7','#bae6fd'],
+    evening:['#4c1d95','#f43f5e'], night:['#090d16','#1e293b'], midnight:['#020617','#0f172a']
+  };
+  const sc = skyColors[st.time]||skyColors.day;
+  const grd = ctx.createLinearGradient(0,0,0,H*0.6);
+  grd.addColorStop(0, st.tunnel>0?'#05070c':sc[0]);
+  grd.addColorStop(1, st.tunnel>0?'#0f172a':sc[1]);
+  ctx.fillStyle = grd; ctx.fillRect(0,0,W,H);
+
+  // Ground (Snow vs Forest/Fear)
+  const isSnow = st.loc==='snow';
+  ctx.fillStyle = st.tunnel>0 ? '#090b10' : (isSnow ? '#e2e8f0' : (st.loc==='fear'?'#14261c':'#143322'));
+  ctx.fillRect(0, H*0.46, W, H*0.54);
+
+  // Tornado in Fear location during storm
+  if(st.loc==='fear' && st.wth==='storm' && st.tunnel<=0){
+    ctx.fillStyle='rgba(148,163,184,0.35)';
+    ctx.beginPath();
+    const tx = W*0.78 + Math.sin(t*2)*20*dpr;
+    ctx.moveTo(tx-35*dpr, H*0.12); ctx.lineTo(tx+35*dpr, H*0.12);
+    ctx.lineTo(tx+6*dpr, H*0.48); ctx.lineTo(tx-6*dpr, H*0.48);
+    ctx.fill();
+  }
+
+  // Dense 3D trees in background (no empty gaps)
+  if(st.tunnel<=0){
+    const stepT = qual===0 ? 42*dpr : 26*dpr;
+    const shift = (st.dist*18*dpr) % stepT;
+    for(let x = -stepT; x < W+stepT; x += stepT){
+      const tx = x - shift;
+      const th = (38 + ((Math.abs(Math.sin(x))*24)))*dpr;
+      ctx.fillStyle = '#3f2e21'; ctx.fillRect(tx-3*dpr, H*0.46-th*0.3, 6*dpr, th*0.35);
+      ctx.fillStyle = isSnow ? '#94a3b8' : '#064e3b';
+      ctx.beginPath(); ctx.moveTo(tx, H*0.46-th); ctx.lineTo(tx-16*dpr, H*0.46-th*0.2); ctx.lineTo(tx+16*dpr, H*0.46-th*0.2); ctx.fill();
+      ctx.fillStyle = isSnow ? '#f8fafc' : '#047857';
+      ctx.beginPath(); ctx.moveTo(tx-2*dpr, H*0.46-th); ctx.lineTo(tx-13*dpr, H*0.46-th*0.35); ctx.lineTo(tx+10*dpr, H*0.46-th*0.35); ctx.fill();
+    }
+  }
+
+  // Two parallel 3D railway tracks (angled side-isometric view)
+  const yTrack2 = H*0.58, yTrack1 = H*0.74;
+  [yTrack2, yTrack1].forEach((yt, idx)=>{
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, yt-6*dpr, W, 14*dpr);
+    const sp = 22*dpr, sh = (st.dist*34*dpr)%sp;
+    ctx.fillStyle = '#475569';
+    for(let x=-sp; x<W+sp; x+=sp) ctx.fillRect(x-sh, yt-4*dpr, 10*dpr, 10*dpr);
+    ctx.strokeStyle = st.heat>40 && idx===1 ? `rgb(${150+st.heat},70,50)` : '#94a3b8';
+    ctx.lineWidth = 3*dpr;
+    ctx.beginPath(); ctx.moveTo(0, yt-4*dpr); ctx.lineTo(W, yt-4*dpr);
+    ctx.moveTo(0, yt+5*dpr); ctx.lineTo(W, yt+5*dpr); ctx.stroke();
+  });
+
+  // Oncoming long 3D train on Track 2
+  if(st.oncoming){
+    const ox = st.oncoming.x, oy = yTrack2 - 28*dpr;
+    for(let i=0;i<st.oncoming.len;i++){
+      const vx = ox + i*145*dpr;
+      ctx.fillStyle='#1d4ed8'; ctx.fillRect(vx, oy, 138*dpr, 26*dpr);
+      ctx.fillStyle='#3b82f6'; ctx.fillRect(vx+4*dpr, oy-7*dpr, 134*dpr, 7*dpr);
+      ctx.fillStyle='#fde047';
+      if(i===0) ctx.fillRect(vx-2*dpr, oy+10*dpr, 6*dpr, 8*dpr);
+      for(let w=0;w<4;w++){ctx.fillStyle='#93c5fd'; ctx.fillRect(vx+(14+w*30)*dpr, oy+6*dpr, 18*dpr, 10*dpr);}
+    }
+  }
+
+  // Camera shake on speed > 250
+  ctx.save();
+  if(st.spd>250 && st.run){
+    const amp = ((st.spd-250)/450)*4*dpr;
+    ctx.translate((Math.random()-0.5)*amp, (Math.random()-0.5)*amp);
+  }
+
+  const sk = SKINS.find(x=>x.id===save.cur)||SKINS[0];
+
+  if(st.cam1st){
+    // 1st person view from Operator
+    ctx.fillStyle='#1e293b'; ctx.fillRect(0, H*0.62, W, H*0.38);
+    ctx.fillStyle='#334155'; ctx.fillRect(W*0.15, H*0.62, W*0.7, 16*dpr);
+    if(st.fallenT<=0) drawChar(ctx, W*0.5, H*0.66, 2.3*dpr, sk, st.pose, t, 'ven');
+    // Phone frame overlay
+    ctx.strokeStyle='#38bdf8'; ctx.lineWidth=3*dpr;
+    ctx.strokeRect(16*dpr, 44*dpr, W-32*dpr, H-60*dpr);
+    ctx.fillStyle='#ef4444'; ctx.beginPath(); ctx.arc(32*dpr, 60*dpr, 5*dpr, 0, Math.PI*2); ctx.fill();
+  } else {
+    // 3D Isometric Side-Angled Train (5 cars)
+    const carW = 165*dpr, carH = 38*dpr, roofH = 11*dpr;
+    const baseX = W*0.46 - (st.car-1)*carW;
+    const baseY = yTrack1 - carH - 2*dpr;
+
+    for(let i=0;i<5;i++){
+      const cx = baseX + (i - (st.car-1))*carW;
+      // Side body
+      ctx.fillStyle = i===0 ? '#0f172a' : '#1e293b';
+      ctx.fillRect(cx - carW*0.48, baseY, carW*0.95, carH);
+      // Red/Blue stripe
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(cx - carW*0.48, baseY + carH*0.55, carW*0.95, 5*dpr);
+      // 3D Angled Roof
+      ctx.fillStyle = isSnow ? '#cbd5e1' : '#475569';
+      ctx.beginPath();
+      ctx.moveTo(cx - carW*0.48, baseY);
+      ctx.lineTo(cx - carW*0.42, baseY - roofH);
+      ctx.lineTo(cx + carW*0.52, baseY - roofH);
+      ctx.lineTo(cx + carW*0.47, baseY);
+      ctx.fill();
+      // Windows
+      ctx.fillStyle = '#38bdf8';
+      for(let w=0;w<4;w++) ctx.fillRect(cx - carW*0.38 + w*36*dpr, baseY+8*dpr, 22*dpr, 11*dpr);
+      // Pantograph on active car
+      if(i===st.car-1){
+        ctx.strokeStyle='#94a3b8'; ctx.lineWidth=2*dpr;
+        ctx.beginPath(); ctx.moveTo(cx-15*dpr, baseY-roofH); ctx.lineTo(cx, baseY-roofH-16*dpr); ctx.lineTo(cx+15*dpr, baseY-roofH); ctx.stroke();
+      }
+    }
+
+    // Characters on current car roof (both facing right/forward)
+    const px = W*0.46, py = baseY - roofH*0.4;
+    drawChar(ctx, px - 24*dpr, py, 1.15*dpr, sk, st.pose, t, 'op');
+    if(st.fallenT<=0){
+      drawChar(ctx, px + 22*dpr, py, 1.15*dpr, sk, st.pose, t, 'ven');
+    }
+
+    // Speed neon wind trail > 250 km/h
+    if(st.spd>250){
+      ctx.strokeStyle = sk.trail;
+      ctx.lineWidth = 3*dpr;
+      ctx.globalAlpha = Math.min(0.85, (st.spd-250)/450);
+      for(let l=0;l<3;l++){
+        const ly = py - (8+l*10)*dpr + Math.sin(t*25+l)*3*dpr;
+        ctx.beginPath(); ctx.moveTo(px+20*dpr, ly); ctx.lineTo(px - (70 + (st.spd-250)*0.25)*dpr, ly); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 3D Guards on roof
+    st.guards.forEach(g=>{
+      const gx = W*0.46 + (g.car - st.car)*carW - g.prog*carW*0.5;
+      ctx.fillStyle='#1e3a8a'; ctx.fillRect(gx-7*dpr, py-28*dpr, 14*dpr, 28*dpr);
+      ctx.fillStyle='#172554'; ctx.fillRect(gx-8*dpr, py-33*dpr, 16*dpr, 5*dpr);
+      // Flashlight beam
+      ctx.fillStyle='rgba(254,240,138,0.28)';
+      ctx.beginPath(); ctx.moveTo(gx-6*dpr, py-18*dpr); ctx.lineTo(gx-55*dpr, py-30*dpr); ctx.lineTo(gx-55*dpr, py-4*dpr); ctx.fill();
+    });
+  }
+
+  // Sparks
+  ctx.fillStyle='#fde047';
+  st.sparks.forEach(p=>ctx.fillRect(p.x, p.y, 3*dpr, 3*dpr));
+
+  // Helicopter spotlight
+  if(st.heli>0){
+    const hx = W*0.3 + Math.sin(t*3)*40*dpr;
+    ctx.fillStyle='rgba(255,255,255,0.16)';
+    ctx.beginPath(); ctx.moveTo(hx, 30*dpr); ctx.lineTo(hx-55*dpr, H*0.65); ctx.lineTo(hx+55*dpr, H*0.65); ctx.fill();
+    ctx.fillStyle='#0f172a'; ctx.fillRect(hx-22*dpr, 22*dpr, 44*dpr, 12*dpr);
+  }
+
+  // Tunnel ceiling & flickering lights
+  if(st.tunnel>0){
+    ctx.fillStyle='#090d16'; ctx.fillRect(0,0,W,H*0.22);
+    const lShift = (st.dist*45*dpr)%(140*dpr);
+    for(let lx=-140*dpr; lx<W+140*dpr; lx+=140*dpr){
+      ctx.fillStyle = Math.sin(t*30+lx)>-0.7 ? '#fef08a' : '#475569';
+      ctx.fillRect(lx-lShift, H*0.20, 26*dpr, 4*dpr);
+    }
+  }
+
+  // Weather particles (Rain / Snowfall)
+  if(st.wth==='rain' || st.wth==='storm' || st.wth==='snowfall'){
+    const isSn = st.wth==='snowfall';
+    ctx.fillStyle = isSn ? '#fff' : 'rgba(147,197,253,0.6)';
+    const cnt = qual===0 ? 30 : 65;
+    for(let i=0;i<cnt;i++){
+      const p = st.snow[i];
+      p.y += (isSn ? 0.25 : 1.1)*0.016*p.s;
+      p.x -= (isSn ? 0.15 : 0.4)*0.016;
+      if(p.y>1) p.y=0; if(p.x<0) p.x=1;
+      if(isSn) ctx.fillRect(p.x*W, p.y*H, p.r*dpr, p.r*dpr);
+      else ctx.fillRect(p.x*W, p.y*H, 1.5*dpr, 10*dpr);
+    }
+    if(st.wth==='storm' && Math.random()<0.015){
+      ctx.fillStyle='rgba(255,255,255,0.35)'; ctx.fillRect(0,0,W,H);
+    }
+  }
+
+  ctx.restore();
+
+  // Camera Filters
+  if(st.flt===1){ // VHS
+    ctx.fillStyle='rgba(255,0,128,0.06)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(0,0,0,0.2)';
+    for(let y=0;y<H;y+=4*dpr) ctx.fillRect(0,y,W,1.5*dpr);
+  } else if(st.flt===2){ // Night Vision
+    ctx.fillStyle='rgba(16,185,129,0.24)'; ctx.fillRect(0,0,W,H);
+  } else if(st.flt===3){ // Fisheye vignette
+    const vg = ctx.createRadialGradient(W/2,H/2,W*0.3,W/2,H/2,W*0.65);
+    vg.addColorStop(0,'transparent'); vg.addColorStop(1,'rgba(0,0,0,0.75)');
+    ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  }
+}
+
+let lastT = performance.now(), accT = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const rawDt = Math.min(0.05, (now - lastT)/1000);
+  lastT = now;
+
+  // FPS counter & auto quality
+  st.frames++; st.fpsT += rawDt;
+  if(st.fpsT >= 0.5){
+    st.fps = Math.round(st.frames / st.fpsT);
+    document.getElementById('fpsTxt').textContent = st.fps + ' FPS';
+    if(st.fpsMode==='auto'){
+      if(st.fps<45 && qual===1){ qual=0; resize(); }
+      else if(st.fps>85 && qual===0){ qual=1; resize(); }
+    }
+    st.frames=0; st.fpsT=0;
+  }
+
+  const targetFps = +st.fpsMode;
+  if(targetFps>0){
+    accT += rawDt;
+    const stepDt = 1/targetFps;
+    if(accT < stepDt*0.9) return;
+    accT = 0;
+  }
+
+  step(rawDt);
+  drawScene(now/1000);
+}
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
