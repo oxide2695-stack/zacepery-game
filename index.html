@@ -1,7 +1,8 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ЗАЦЕПЕРЫ 700 — 3D</title>
-<script src="https://cloudflare.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d16;color:#fff;font-family:system-ui,sans-serif}
@@ -392,5 +393,43 @@ function loop(now){
           if(sr >= 0.95){ vC.armL.rotation.z = 2.9; vC.armR.rotation.z = 2.8; }
         } else {
           g.rescue += dt * 1.2; const p = Math.min(1, g.rescue), edgeZ = bZV + side * 0.78, helpZ = bZV + side * 0.25;
+          hC.g.position.set(vC.g.position.x, 3.02, p < 0.4 ? THREE.MathUtils.lerp(bZH, helpZ, p/0.4) : THREE.MathUtils.lerp(helpZ, bZH, (p-0.4)/0.6));
+          hC.g.rotation.set(side * 0.5 * Math.sin(p * Math.PI), 0, 0);
+          vC.g.position.set(vC.g.position.x, THREE.MathUtils.lerp(2.1, 3.02, p), THREE.MathUtils.lerp(edgeZ, bZV, p));
+          if(p >= 1){ g.rescue = 0; g.victim = null; g.risk = 0; }
+        }
+      }
+
+      if(g.kick > 0){ g.kick -= dt; vens.g.rotation.y = (1 - g.kick/0.45) * Math.PI * 2; vens.legR.rotation.z = 2.2; }
+      else vens.g.rotation.y = 0;
+
+      if(!g.free){
+        g.gdTimer -= dt;
+        if(g.gdTimer <= 0 && !guard.g.visible){ guard.g.visible = true; g.gdX = carX - 3.8; }
+        if(guard.g.visible){ g.gdX += dt * 0.8; guard.g.position.set(g.gdX, 3.02, 1.8); if(g.gdX >= carX + 0.5){ g.risk = Math.min(100, g.risk + 35 * dt); } }
+      }
+
+      if(g.cam === 0){ cam.position.set(carX - 5.2, 5.4, 5.8); cam.lookAt(carX + 1.5, 2.8, 1.8); }
+      else { cam.position.set(carX + 6.5, 4.6, 4.5); cam.lookAt(carX, 2.9, 1.8); }
+
+      document.getElementById('statTop').textContent = `${Math.round(g.spd)} км/ч | Срыв: ${Math.round(g.risk)}% | ${g.free ? '🌌 Свободный' : save.coins + '💎'}`;
+
+      if(g.lvlIdx >= 0){
+        const L = LEVELS[g.lvlIdx];
+        if(!ls.done){
+          ls.tm += dt; if(g.spd > ls.ms) ls.ms = g.spd; if(g.car > ls.mw) ls.mw = g.car;
+          if(g.spd >= 90) ls.f90 += dt; if(g.car >= 5 && g.spd >= 110) ls.w5 += dt; if(g.spd >= 130 && g.pose === 0) ls.st130 += dt;
+          if(g.lvlIdx === 0 && g.risk > 35) ls.bad = true; if(g.lvlIdx === 3 && g.risk > 50) ls.bad50 = true;
+          document.getElementById('lvlHud').innerHTML = `🎯 <b>Ур. ${L.n}</b>: ${L.d}<br><span style="color:#38bdf8">${L.p(ls)}</span>`;
+          if(L.ok(ls)){ ls.done = true; save.coins += L.r; if(g.lvlIdx + 1 === save.unl && save.unl < 5) save.unl++; saveGame(); }
+        } else { document.getElementById('lvlHud').innerHTML = `🏆 <b>УРОВЕНЬ ${L.n} ПРОЙДЕН! (+${L.r}💎)</b>`; }
+      }
+    }
+  } else {
+    cam.position.set(6, 5.5, 8); cam.lookAt(0, 2.5, 1.8);
+  }
+  rnd.render(scn, cam);
+}
+requestAnimationFrame(loop);
 
 </script></body></html>
