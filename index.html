@@ -1048,6 +1048,90 @@ function loop(now){
   }, 50);
 })();
 
+(function upgradeV56(){
+  const oldDrop = Array.from(document.querySelectorAll('button')).find(b => b.style.position === 'fixed');
+  if(oldDrop) oldDrop.remove();
+  const fightBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
+  if(!fightBtn) return;
+
+  const dropBtn = document.createElement('button');
+  dropBtn.style.cssText = 'display:none; position:fixed; bottom:74px; right:16px; background:#dc2626; color:#fff; border:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:14px; box-shadow:0 4px 15px rgba(220,38,38,0.6); z-index:999;';
+  document.body.appendChild(dropBtn);
+
+  const dummy = guards[0].c.g.clone();
+  dummy.visible = false;
+  scene.add(dummy);
+
+  let kickT = 0, koT = 0, dashT = 0, flyT = 0, flyVel = { x: 0, y: 0, z: 0 };
+
+  fightBtn.addEventListener('click', () => {
+    const activeGd = guards.find(item => item.c && item.c.g && item.c.g.visible);
+    dummy.position.set(activeGd ? activeGd.c.g.position.x : (carOffsetX - 2.2), 3.16, 1.8);
+    dummy.rotation.set(0.25, 0, 1.48);
+    dummy.visible = true;
+    kickT = 0.45; koT = 3.0; dashT = 0; flyT = 0;
+    dropBtn.style.display = 'block';
+  });
+
+  dropBtn.addEventListener('click', () => {
+    if(koT <= 0 || dashT > 0) return;
+    koT = 0; dashT = 0.55;
+    dropBtn.style.display = 'none';
+    if(typeof saveData !== 'undefined' && typeof saveData.coins === 'number'){
+      saveData.coins += 25;
+      if(typeof saveGame === 'function') saveGame();
+    }
+  });
+
+  let lastT = performance.now();
+  const prevR = renderer.render.bind(renderer);
+  renderer.render = function(sc, cam){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if(kickT > 0){
+      kickT = Math.max(0, kickT - dt);
+      const p = 1 - (kickT / 0.45);
+      vens.g.position.y = 3.02 + Math.sin(p * Math.PI) * 0.65;
+      vens.g.rotation.set(0, p * Math.PI * 2, -0.35);
+      vens.legR.rotation.set(0, 0, 2.2);
+      vens.legR.position.set(0.35, 0.85, -0.12);
+    }
+    if(koT > 0){
+      koT -= dt;
+      dummy.position.x = carOffsetX - 2.2;
+      dropBtn.textContent = `🥾 Скинуть охранника (${koT.toFixed(1)}с)`;
+      if(koT <= 0){ dummy.visible = false; dropBtn.style.display = 'none'; }
+    }
+    if(dashT > 0){
+      dashT -= dt;
+      const p = 1 - (dashT / 0.55);
+      if(p < 0.65){
+        const k = p / 0.65;
+        vens.g.position.x = THREE.MathUtils.lerp(vens.g.position.x, dummy.position.x + 0.55, k);
+        vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, dummy.position.z, k);
+        vens.g.rotation.set(0, Math.PI, -0.2);
+        const sw = Math.sin(now * 0.03) * 0.9;
+        vens.legL.rotation.set(0, 0, sw); vens.legR.rotation.set(0, 0, -sw);
+      } else {
+        vens.g.position.set(dummy.position.x + 0.52, 3.02, dummy.position.z);
+        vens.g.rotation.set(0, Math.PI, 0.25);
+        vens.legR.rotation.set(0, 0, 1.9);
+        vens.legR.position.set(0.32, 0.72, -0.12);
+        if(flyT === 0){ flyT = 1.5; flyVel = { x: -0.12, y: 0.14, z: 0.25 }; }
+      }
+    }
+    if(flyT > 0){
+      flyT -= dt;
+      dummy.position.x += flyVel.x; dummy.position.y += flyVel.y; dummy.position.z += flyVel.z;
+      dummy.rotation.x += 0.2; dummy.rotation.z += 0.15;
+      flyVel.y -= 0.012;
+      if(flyT <= 0 || dummy.position.y < -0.5){ dummy.visible = false; flyT = 0; }
+    }
+    prevR(sc, cam);
+  };
+})();
 
 applyEnv();
 applyColors();
