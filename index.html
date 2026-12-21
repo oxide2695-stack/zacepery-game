@@ -448,6 +448,72 @@ function loop(now){
   setInterval(updatePortrait, 500);
   updatePortrait();
 })();
+(function upgradeRealisticClimb(){
+  // 1. Прикрепляем 3D-лестницу на правый борт каждого вагона (где лезет Венсус)
+  const ladMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75 });
+  train.children.forEach(w => {
+    const lad = new THREE.Group();
+    [-0.22, 0.22].forEach(dx => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.75, 0.06), ladMat);
+      rail.position.set(dx, 1.65, 1.18);
+      lad.add(rail);
+    });
+    for(let y = 0.55; y <= 2.85; y += 0.38){
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 0.06), ladMat);
+      step.position.set(0, y, 1.18);
+      lad.add(step);
+    }
+    lad.position.x = 3.6; // Справа спереди вагона, как на рисунке
+    w.add(lad);
+  });
+
+  // 2. Переопределяем движение персонажей во время вступительной кат-сцены
+  const origRender = rnd.render.bind(rnd);
+  rnd.render = function(sc, cam){
+    if(g.play && g.intro > 0){
+      const carX = (3 - g.car) * 9.5;
+      const p = 1 - (g.intro / 3.2);
+      const sw = Math.sin(performance.now() * 0.028) * 0.85;
+
+      const vLadX = carX + 3.6;  // Лестница Венсуса справа
+      const oGapX = carX - 4.72; // Межвагонный зазор Оператора слева
+
+      if(p < 0.35){
+        // Подбегают каждый к своей точке подъёма
+        const k = p / 0.35;
+        vens.g.position.set(vLadX + 1.2 - k * 1.2, 0.3, 4.3 - k * 1.18);
+        oper.g.position.set(oGapX - 1.2 + k * 1.2, 0.3, 4.1 - k * 2.1);
+        vens.g.rotation.set(0, Math.PI, 0);
+        oper.g.rotation.set(0, 0, 0);
+        [vens, oper].forEach(c => { c.legL.rotation.z = sw; c.legR.rotation.z = -sw; c.armL.rotation.z = -sw; c.armR.rotation.z = sw; });
+      } else if(p < 0.78){
+        // Карабкаются вверх: Венсус по лестнице, Оператор в торцевом зазоре
+        const k = (p - 0.35) / 0.43;
+        const clY = 0.3 + k * 2.72;
+        vens.g.position.set(vLadX, clY, 3.12);
+        oper.g.position.set(oGapX, clY, 2.0);
+        vens.g.rotation.set(0, Math.PI * 0.5, 0);
+        oper.g.rotation.set(0, 0, 0);
+        [vens, oper].forEach(c => { c.legL.rotation.z = sw * 0.7; c.legR.rotation.z = -sw * 0.7; c.armL.rotation.z = 2.4 + sw * 0.4; c.armR.rotation.z = 2.4 - sw * 0.4; });
+      } else {
+        // Забрались на крышу и сразу ложатся рядом
+        const k = (p - 0.78) / 0.22;
+        g.pose = 3; // Поза "Лёжа"
+        document.getElementById('poseBtn').textContent = 'Поза: Лёжа';
+        vens.g.position.set(THREE.MathUtils.lerp(vLadX, carX + 0.6, k), THREE.MathUtils.lerp(3.02, 3.18, k), THREE.MathUtils.lerp(3.12, 2.15, k));
+        oper.g.position.set(THREE.MathUtils.lerp(oGapX, carX + 0.6, k), THREE.MathUtils.lerp(3.02, 3.18, k), THREE.MathUtils.lerp(2.0, 1.45, k));
+        [vens, oper].forEach(c => {
+          c.g.rotation.set(0, 0, -1.5 * k);
+          c.legL.rotation.set(0, 0, 0); c.legR.rotation.set(0, 0, 0);
+          c.armL.rotation.set(0, 0, 1.4 * k); c.armR.rotation.set(0, 0, 1.4 * k);
+        });
+      }
+      cam.position.set(carX - 1.5, 4.8, 7.6);
+      cam.lookAt(carX, 2.3, 1.8);
+    }
+    origRender(sc, cam);
+  };
+})();
 
   requestAnimationFrame(loop);
   
