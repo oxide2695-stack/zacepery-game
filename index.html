@@ -1654,7 +1654,19 @@ function loop(now){
     }
   }, 100);
 })();
-
+(function fixRemoveIntro(){
+  setInterval(() => {
+    document.querySelectorAll('div').forEach(el => {
+      if(el.textContent && el.textContent.includes('ЗАЦЕПЕРЫ ЗАЛЕЗАЮТ НА СОСТАВ')) el.remove();
+    });
+    document.querySelectorAll('[data-was-vis="1"]').forEach(el => {
+      el.style.opacity = '1';
+      el.style.pointerEvents = 'auto';
+      delete el.dataset.wasVis;
+    });
+  }, 200);
+})();
+  
 applyEnv();
 applyColors();
 updateHUD();
