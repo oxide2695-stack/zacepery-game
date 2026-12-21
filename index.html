@@ -1000,7 +1000,7 @@ function loop(now){
     baseRender(sc, cam);
   };
 })();
-  (function upgradeV55(){
+(function upgradeV55(){
   const fightBtn = document.getElementById('fightBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
   if(!fightBtn) return;
 
@@ -1018,9 +1018,14 @@ function loop(now){
   let flyOffGuard = null;
   let flyVel = { x: 0, y: 0, z: 0 };
 
-  fightBtn.addEventListener('click', () => {
-    const gd = guards.find(item => item.active || (item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.2));
+  // Перехватываем клик ПОЛНОСТЬЮ, чтобы старый багованный код кнопки не запускался
+  fightBtn.addEventListener('click', (e) => {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+
+    const gd = guards.find(item => item.active || (item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.0));
     if(!gd || dropPhase > 0) return;
+
     const dV = gd.c.g.position.distanceTo(vens.g.position);
     const dO = gd.c.g.position.distanceTo(oper.g.position);
     kicker = dV <= dO ? vens : oper;
@@ -1028,9 +1033,11 @@ function loop(now){
     koGuard = gd;
     koTimer = 3.0;
     game.grab = 0;
+    if(typeof game.grabTarget !== 'undefined') game.grabTarget = null;
   }, true);
 
-  dropBtn.addEventListener('click', () => {
+  dropBtn.addEventListener('click', (e) => {
+    e.stopImmediatePropagation();
     if(!koGuard || koTimer <= 0 || dropPhase > 0) return;
     dropPhase = 1;
     dropTimer = 0;
@@ -1038,11 +1045,9 @@ function loop(now){
     dropBtn.style.display = 'none';
   });
 
-  // Подменяем самый внутренний вызов рендера WebGL, чтобы кадр рисовался ровно 1 раз
-  const coreRender = renderer.render.bind(renderer);
   let lastTime = performance.now();
 
-  function applyCombatAnim(){
+  scene.onBeforeRender = function(){
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
@@ -1059,7 +1064,7 @@ function loop(now){
       kicker.armR.rotation.set(0, 0, -1.2);
     }
 
-    // 2. Охранник лежит в нокауте 3 секунды (не слазит)
+    // 2. Охранник лежит в нокауте 3 секунды
     if(koGuard && koTimer > 0 && dropPhase === 0){
       koTimer -= dt;
       game.grab = 0;
@@ -1138,10 +1143,7 @@ function loop(now){
         flyOffGuard = null;
       }
     }
-  }
-
-  // Запускаем расчёт анимации перед самым рендером сцены без повторного вызова
-  scene.onBeforeRender = applyCombatAnim;
+  };
 })();
 
   
