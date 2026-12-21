@@ -456,3 +456,98 @@ rnd.render = function(sc, cm){
     }
   }, 50);
 })();
+(function upgradeChallengesAndGems(){
+  // 1. Плашка предупреждения о порыве ветра или встречке
+  const eventTag = document.createElement('div');
+  eventTag.style.cssText = 'display:none;position:fixed;top:88px;left:50%;transform:translateX(-50%);background:rgba(14,165,233,0.92);color:#fff;padding:6px 14px;border-radius:10px;font-size:12px;font-weight:900;z-index:46;border:1px solid #bae6fd;white-space:nowrap';
+  document.body.appendChild(eventTag);
+
+  // 2. Вращающийся 3D-кристалл на крыше случайного вагона для сбора монет
+  const gemMesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.32, 0),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85, roughness: 0.2 })
+  );
+  scn.add(gemMesh);
+  let gemCar = 3, gemActive = true;
+
+  let windCd = 14, windTimer = 0, oppHitCd = 0, lastT = performance.now();
+
+  setInterval(() => {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - lastT) / 1000);
+    lastT = now;
+
+    if(!g.play || g.intro > 0){
+      eventTag.style.display = 'none';
+      gemMesh.visible = false;
+      return;
+    }
+
+    const carX = (3 - g.car) * 9.5;
+
+    // --- Механика 1: Порывы шквального ветра ---
+    if(!g.free && g.spd > 90){
+      if(windTimer <= 0){
+        windCd -= dt;
+        if(windCd <= 0){
+          windTimer = 4.5;
+          windCd = 16 + Math.random() * 8;
+        }
+      } else {
+        windTimer -= dt;
+        eventTag.textContent = g.pose === 0 ? '💨 ШКВАЛЬНЫЙ ВЕТЕР! ПРИГНИСЬ!' : '🛡️ Ветер нипочём (Вы пригнулись)';
+        eventTag.style.background = g.pose === 0 ? 'rgba(234,88,12,0.94)' : 'rgba(16,185,129,0.9)';
+        eventTag.style.display = 'block';
+
+        // Тряска камеры и ускоренный срыв, если игрок стоит в полный рост
+        cam.position.y += Math.sin(now * 0.06) * 0.08;
+        if(g.pose === 0 && g.rescue === 0){
+          g.risk = Math.min(100, g.risk + 11 * dt);
+        }
+        if(windTimer <= 0) eventTag.style.display = 'none';
+      }
+    } else if(windTimer > 0){
+      windTimer = 0;
+      eventTag.style.display = 'none';
+    }
+
+    // --- Механика 2: Воздушный удар при разъезде со встречным поездом ---
+    if(oppHitCd > 0) oppHitCd -= dt;
+    if(!g.free && g.spd > 110 && oppHitCd <= 0){
+      if(Math.abs(oppTrain.position.x - carX) < 12){
+        oppHitCd = 6;
+        if(g.pose === 0 && g.rescue === 0){
+          g.risk = Math.min(100, g.risk + 14);
+          eventTag.textContent = '🚄 ВОЗДУШНАЯ ВОЛНА ОТ ВСТРЕЧКИ! +14% СРЫВ';
+          eventTag.style.background = 'rgba(220,38,38,0.92)';
+          eventTag.style.display = 'block';
+          setTimeout(() => { if(windTimer <= 0) eventTag.style.display = 'none'; }, 2000);
+        }
+      }
+    }
+
+    // --- Механика 3: Сбор 3D-кристаллов на крышах разных вагонов ---
+    if(gemActive){
+      gemMesh.visible = true;
+      const gX = (3 - gemCar) * 9.5;
+      gemMesh.position.set(gX, 3.65 + Math.sin(now * 0.005) * 0.12, 1.8);
+      gemMesh.rotation.y += dt * 3.2;
+
+      if(g.car === gemCar){
+        gemActive = false;
+        gemMesh.visible = false;
+        save.coins += 25;
+        saveGame();
+        eventTag.textContent = '💎 КРИСТАЛЛ СОБРАН! +25 монет';
+        eventTag.style.background = 'rgba(2,132,199,0.95)';
+        eventTag.style.display = 'block';
+        setTimeout(() => { if(windTimer <= 0) eventTag.style.display = 'none'; }, 1800);
+        setTimeout(() => {
+          gemCar = (gemCar % 5) + 1;
+          if(gemCar === g.car) gemCar = (gemCar % 5) + 1;
+          gemActive = true;
+        }, 4000);
+      }
+    }
+  }, 50);
+})();
