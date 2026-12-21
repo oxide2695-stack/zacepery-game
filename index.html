@@ -430,17 +430,25 @@ function loop(now){
   }
   rnd.render(scn, cam);
 }
-requestAnimationFrame(loop);
-function fitScreen(){
-  const w = window.innerWidth, h = window.innerHeight;
-  cam.aspect = w / h;
-  cam.fov = h > w ? 72 : 55; // В вертикальном режиме расширяем обзор, чтобы поместился весь поезд
-  cam.updateProjectionMatrix();
-  rnd.setSize(w, h);
-  rnd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-}
-window.addEventListener('resize', fitScreen);
-window.addEventListener('orientationchange', () => setTimeout(fitScreen, 150));
-fitScreen();
+(function fixVerticalPortrait(){
+  const gl = document.getElementById('gl');
+  gl.style.cssText = 'position:fixed;top:0;left:0;width:100vw !important;height:100vh !important;display:block;';
+
+  function updatePortrait(){
+    const w = document.documentElement.clientWidth || window.innerWidth;
+    const h = document.documentElement.clientHeight || window.innerHeight;
+    cam.aspect = w / h;
+    cam.fov = h > w ? 76 : 55;
+    cam.updateProjectionMatrix();
+    rnd.setSize(w, h, false);
+  }
+
+  window.addEventListener('resize', updatePortrait);
+  window.addEventListener('orientationchange', () => setTimeout(updatePortrait, 250));
+  setInterval(updatePortrait, 500);
+  updatePortrait();
+})();
+
+  requestAnimationFrame(loop);
   
 </script></body></html>
