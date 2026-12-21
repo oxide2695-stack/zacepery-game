@@ -266,7 +266,7 @@ updLobby();
 
 document.getElementById('locBtn').onclick = () => { save.loc = save.loc === 'snow' ? 'summer' : 'snow'; saveGame(); updLobby(); };
 document.getElementById('promoBtn').onclick = () => {
-  const code = (prompt('Введи промокод (#CREATE, #OXIDE700, #ADMIN700):') || '').trim().toUpperCase();
+  const code = (prompt('Введи промокод:') || '').trim().toUpperCase();
   if(PROMOS[code] && !save.used.includes(code)){ save.coins += PROMOS[code]; save.used.push(code); saveGame(); updLobby(); alert(`+${PROMOS[code]} монет!`); }
   else alert('Неверный или уже активированный код');
 };
