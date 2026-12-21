@@ -478,13 +478,13 @@ for(let i=0;i<3;i++){
   scene.add(c.g);
   guards.push({c, flash, active:false, stage:'ground', climb:0, x:0, z:3.25, target:'oper'});
 }
-
+  
 function resetGuards(){
-  guards.forEach((gd, idx) => {
-    gd.active = false;
-    gd.stage = 'ground';
-    gd.climb = 0;
-    gd.g.visible = false;
+  guards.forEach(item => {
+    item.active = false;
+    item.stage = 'ground';
+    item.climb = 0;
+    item.c.g.visible = false;
   });
 }
 
