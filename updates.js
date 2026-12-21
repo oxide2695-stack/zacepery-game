@@ -196,3 +196,114 @@ rnd.render = function(sc, cm){
   if(sb) sb.onclick = () => { renderGrid(); sc.style.display = 'flex'; };
   paint();
 })();
+(function upgradeObstacles(){
+  // 1. Кнопка-предупреждение "🛌 ЛЕЧЬ!" при приближении к знаку или туннелю
+  const lieBtn = document.createElement('button');
+  lieBtn.className = 'btn';
+  lieBtn.style.cssText = 'display:none;position:fixed;bottom:78px;left:50%;transform:translateX(-50%);background:#ea580c;color:#fff;border:2px solid #fde047;padding:12px 24px;font-size:15px;z-index:45;box-shadow:0 0 20px rgba(234,88,12,0.85);white-space:nowrap';
+  lieBtn.textContent = '🛌 ЛЕЧЬ!';
+  document.body.appendChild(lieBtn);
+
+  lieBtn.onclick = () => {
+    g.pose = 3; // Переводим в позу "Лёжа"
+    const pb = document.getElementById('poseBtn');
+    if(pb) pb.textContent = 'Поза: Лёжа';
+  };
+
+  // 2. Создаём 3D-модели препятствий (П-образный знак и туннель)
+  const obsGrp = new THREE.Group();
+  scn.add(obsGrp);
+
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7 });
+  const signMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+  const tunMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+
+  // Вариант А: П-образная опора со знаком ограничения высоты над путями
+  const signObj = new THREE.Group();
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, 0.25), postMat); p1.position.set(0, 2.2, 3.4);
+  const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, 0.25), postMat); p2.position.set(0, 2.2, 0.2);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 3.5), postMat); bar.position.set(0, 3.75, 1.8);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.75, 1.4), signMat); plate.position.set(0, 3.75, 1.8);
+  signObj.add(p1, p2, bar, plate);
+
+  // Вариант Б: Длинный бетонный туннель
+  const tunObj = new THREE.Group();
+  const wallL = new THREE.Mesh(new THREE.BoxGeometry(16, 4.3, 0.4), tunMat); wallL.position.set(0, 2.15, 3.5);
+  const wallR = new THREE.Mesh(new THREE.BoxGeometry(16, 4.3, 0.4), tunMat); wallR.position.set(0, 2.15, 0.1);
+  const roofT = new THREE.Mesh(new THREE.BoxGeometry(16, 0.5, 3.8), tunMat); roofT.position.set(0, 4.05, 1.8);
+  tunObj.add(wallL, wallR, roofT);
+
+  obsGrp.add(signObj, tunObj);
+  obsGrp.visible = false;
+
+  let obsX = 120, obsCd = 9, isTunnel = false, hitDone = false, lastT = performance.now();
+
+  const prevRnd = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if(g.play && g.intro <= 0){
+      const carX = (3 - g.car) * 9.5;
+      const move = g.spd * dt * 0.25;
+
+      if(!obsGrp.visible){
+        lieBtn.style.display = 'none';
+        if(g.spd > 20){
+          obsCd -= dt;
+          if(obsCd <= 0){
+            obsCd = 11 + Math.random() * 5;
+            isTunnel = Math.random() < 0.45;
+            signObj.visible = !isTunnel;
+            tunObj.visible = isTunnel;
+            obsX = carX + 85;
+            obsGrp.position.x = obsX;
+            obsGrp.visible = true;
+            hitDone = false;
+          }
+        }
+      } else {
+        obsX -= move;
+        obsGrp.position.x = obsX;
+        const dist = obsX - carX;
+        const halfLen = isTunnel ? 8.0 : 0.8;
+
+        // Показываем кнопку "ЛЕЧЬ!" когда препятствие впереди (от 38м до конца туннеля)
+        if(dist < 38 && dist > -halfLen){
+          lieBtn.style.display = 'block';
+          if(g.pose === 3){
+            lieBtn.textContent = '✅ БЕЗОПАСНО (Лёжа)';
+            lieBtn.style.background = '#10b981';
+          } else {
+            lieBtn.textContent = isTunnel ? '🛌 ТУННЕЛЬ! ЛЕЧЬ!' : '🛌 ЗНАК! ЛЕЧЬ!';
+            lieBtn.style.background = '#ea580c';
+          }
+        } else {
+          lieBtn.style.display = 'none';
+        }
+
+        // Проверка столкновения, если игрок не лёг под препятствием
+        if(!hitDone && Math.abs(dist) <= halfLen){
+          if(g.pose !== 3 && !g.free){
+            hitDone = true;
+            g.risk = Math.min(100, g.risk + 55);
+            if(!g.victim) g.victim = Math.random() < 0.5 ? 'vens' : 'oper';
+          }
+        }
+
+        // Убираем препятствие, когда оно ушло далеко назад за состав
+        if(dist < -22){
+          obsGrp.visible = false;
+          lieBtn.style.display = 'none';
+        }
+      }
+    } else {
+      obsGrp.visible = false;
+      lieBtn.style.display = 'none';
+    }
+
+    prevRnd(sc, cm);
+  };
+})();
+
