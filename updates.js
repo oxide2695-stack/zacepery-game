@@ -345,3 +345,46 @@ rnd.render = function(sc, cm){
     prevRnd(sc, cm);
   };
 })();
+(function hardBlockGuardAtSpeed(){
+  let rawVis = false, climbWarnT = 0;
+
+  const climbBanner = document.createElement('div');
+  climbBanner.style.cssText = 'display:none;position:fixed;top:52px;left:50%;transform:translateX(-50%);background:rgba(234,88,12,0.95);color:#fff;padding:8px 16px;border-radius:12px;font-size:12px;font-weight:900;z-index:48;border:2px solid #fde047;box-shadow:0 4px 16px rgba(234,88,12,0.7);white-space:nowrap';
+  climbBanner.textContent = '⚠️ ОХРАННИК ЛЕЗЕТ НА КРЫШУ! ВСТАНЬ!';
+  document.body.appendChild(climbBanner);
+
+  Object.defineProperty(guard.g, 'visible', {
+    get(){ return rawVis && g.spd <= 8 && !g.free; },
+    set(v){
+      if(v && (g.spd > 8 || g.free)){
+        rawVis = false;
+      } else {
+        if(v && !rawVis) climbWarnT = 3.5; // Запускаем предупреждение при появлении
+        rawVis = Boolean(v);
+      }
+    }
+  });
+
+  setInterval(() => {
+    if(!g.play || g.free){
+      rawVis = false;
+      climbBanner.style.display = 'none';
+      return;
+    }
+    if(g.spd > 8){
+      rawVis = false;
+      g.gdTimer = 3;
+    } else if(g.tgtSpd === 0 && !rawVis && g.intro <= 0){
+      rawVis = true;
+      climbWarnT = 3.5;
+      g.gdX = ((3 - g.car) * 9.5) - 3.8;
+    }
+
+    if(climbWarnT > 0 && rawVis){
+      climbWarnT -= 0.15;
+      climbBanner.style.display = 'block';
+    } else {
+      climbBanner.style.display = 'none';
+    }
+  }, 150);
+})();
