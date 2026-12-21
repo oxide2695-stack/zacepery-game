@@ -1487,6 +1487,173 @@ function loop(now){
     prevRender(sc, cam);
   };
 })();
+(function upgradeSkinsPro(){
+  // Функция добавления чётких тёмных граней на любую 3D-деталь
+  function addEdges(mesh, col = 0x090d16){
+    if(!mesh.geometry || mesh.userData.hasEdges) return;
+    const eg = new THREE.EdgesGeometry(mesh.geometry, 25);
+    const line = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.65 }));
+    mesh.add(line);
+    mesh.userData.hasEdges = true;
+  }
+
+  // Детализируем экипировку персонажей (жилеты, молнии, перчатки, лица, визоры, камеру)
+  function detailCharacter(ch, role){
+    const g = ch.g;
+    if(g.userData.proDetailed) return;
+    g.userData.proDetailed = true;
+
+    // 1. Вставка на груди / молния
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.30), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+    chest.position.set(0.16, 0.86, 0);
+    g.add(chest);
+
+    // 2. Визор / маска с глазами на голове
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.28), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7 }));
+    visor.position.set(0.17, 1.38, 0);
+    g.add(visor);
+
+    // 3. Перчатки на концах рук и подошва на кроссовках
+    [ch.armL, ch.armR].forEach(arm => {
+      const glove = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.16), new THREE.MeshLambertMaterial({ color: 0x111827 }));
+      glove.position.set(0, -0.22, 0);
+      arm.add(glove);
+    });
+
+    // 4. Уникальные детали по ролям
+    if(role === 'oper'){
+      // Профессиональная камера на плече у Оператора
+      const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.18), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+      camBody.position.set(0.24, 1.24, -0.32);
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 }));
+      lens.rotation.z = Math.PI / 2;
+      lens.position.set(0.48, 1.24, -0.32);
+      const rec = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      rec.position.set(0.22, 1.37, -0.32);
+      g.add(camBody, lens, rec);
+    } else if(role === 'guard'){
+      // Сигнальный жёлтый жилет со светоотражающими полосами и козырёк фуражки
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.48, 0.31), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
+      vest.position.set(0, 0.88, 0);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.08, 0.32), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      stripe.position.set(0, 0.78, 0);
+      const peak = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.34), new THREE.MeshLambertMaterial({ color: 0x090d16 }));
+      peak.position.set(0.22, 1.48, 0);
+      g.add(vest, stripe, peak);
+    }
+
+    ch.chestMesh = chest;
+    ch.visorMesh = visor;
+
+    // Обводим тёмными гранями все детали персонажа
+    g.traverse(obj => { if(obj.isMesh) addEdges(obj); });
+  }
+
+  detailCharacter(vens, 'vens');
+  detailCharacter(oper, 'oper');
+  guards.forEach(item => detailCharacter(item.c, 'guard'));
+
+  // Многоцветная палитра для каждого скина при переключении в магазине/инвентаре
+  const SKIN_THEMES = {
+    default:   { coat: 0x2563eb, chest: 0xf8fafc, pants: 0x1e293b, visor: 0x38bdf8, em: 0x0284c7 },
+    fire:      { coat: 0x18181b, chest: 0xf97316, pants: 0x451a03, visor: 0xfacc15, em: 0xea580c },
+    cyberpunk: { coat: 0x3b0764, chest: 0x06b6d4, pants: 0x0f172a, visor: 0xf43f5e, em: 0xe11d48 },
+    ice:       { coat: 0xe0f2fe, chest: 0x0284c7, pants: 0x1e3a8a, visor: 0x7dd3fc, em: 0x38bdf8 },
+    oxide:     { coat: 0x090d16, chest: 0xfacc15, pants: 0x171717, visor: 0x22c55e, em: 0x16a34a }
+  };
+
+  const origApplyColors = applyColors;
+  applyColors = function(){
+    origApplyColors();
+    const sKey = (saveData.skin || 'default').toLowerCase();
+    let th = SKIN_THEMES.default;
+    if(sKey.includes('fire') || sKey.includes('огн')) th = SKIN_THEMES.fire;
+    else if(sKey.includes('cyber') || sKey.includes('кибер')) th = SKIN_THEMES.cyberpunk;
+    else if(sKey.includes('ice') || sKey.includes('лед')) th = SKIN_THEMES.ice;
+    else if(sKey.includes('oxide')) th = SKIN_THEMES.oxide;
+
+    vens.mat.color.setHex(th.coat);
+    vens.legL.material.color.setHex(th.pants);
+    vens.legR.material.color.setHex(th.pants);
+    if(vens.chestMesh) vens.chestMesh.material.color.setHex(th.chest);
+    if(vens.visorMesh){
+      vens.visorMesh.material.color.setHex(th.visor);
+      vens.visorMesh.material.emissive.setHex(th.em);
+    }
+
+    // Оператор получает стильную контрастную красно-графитовую куртку
+    oper.mat.color.setHex(0xdc2626);
+    if(oper.chestMesh) oper.chestMesh.material.color.setHex(0x1e293b);
+    if(oper.visorMesh){
+      oper.visorMesh.material.color.setHex(0xfef08a);
+      oper.visorMesh.material.emissive.setHex(0xeab308);
+    }
+  };
+
+  applyColors();
+})();
+(function upgradeFreeRide(){
+  let isFreeMode = false;
+
+  // Создаём кнопку "Свободный режим" прямо в меню лобби рядом с Магазином
+  const shopBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Магазин'));
+  const playBtn = document.getElementById('playBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('НАЧАТЬ'));
+  if(!playBtn) return;
+
+  const freeBtn = document.createElement('button');
+  freeBtn.className = shopBtn ? shopBtn.className : playBtn.className;
+  freeBtn.innerHTML = '🌌 Свободный режим';
+  freeBtn.style.cssText = 'background:linear-gradient(135deg,#0d9488,#0284c7);color:#fff;border:1px solid #38bdf8;font-weight:800;box-shadow:0 4px 14px rgba(13,148,136,0.45);';
+
+  if(shopBtn && shopBtn.parentNode){
+    shopBtn.parentNode.insertBefore(freeBtn, shopBtn);
+  } else {
+    playBtn.parentNode.insertBefore(freeBtn, playBtn.nextSibling);
+  }
+
+  // Плашка-индикатор режима вверху экрана
+  const badge = document.createElement('div');
+  badge.style.cssText = 'display:none;position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(13,148,136,0.9);color:#fff;padding:5px 14px;border-radius:10px;font-size:12px;font-weight:800;z-index:990;pointer-events:none;border:1px solid #5eead4;';
+  badge.textContent = '🌌 СВОБОДНЫЙ РЕЖИМ (Без срыва и охраны)';
+  document.body.appendChild(badge);
+
+  // Обычный старт выключает свободный режим
+  playBtn.addEventListener('click', () => {
+    if(!freeBtn.dataset.launching){
+      isFreeMode = false;
+      badge.style.display = 'none';
+    }
+    delete freeBtn.dataset.launching;
+  }, true);
+
+  // Клик по "Свободный режим" запускает заезд в режиме песочницы
+  freeBtn.addEventListener('click', () => {
+    isFreeMode = true;
+    freeBtn.dataset.launching = '1';
+    badge.style.display = 'block';
+    playBtn.click();
+  });
+
+  // Выход в лобби сбрасывает плашку
+  const lobbyBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Лобби'));
+  if(lobbyBtn) lobbyBtn.addEventListener('click', () => { isFreeMode = false; badge.style.display = 'none'; });
+
+  // Поддержка условий песочницы во время заезда
+  setInterval(() => {
+    if(!isFreeMode) return;
+    if(typeof game !== 'undefined'){
+      game.slip = 0;
+      game.grab = 0;
+      if(typeof game.maxSpeed === 'number') game.maxSpeed = 300;
+    }
+    if(Array.isArray(guards)){
+      guards.forEach(gd => {
+        gd.active = false;
+        if(gd.c && gd.c.g) gd.c.g.visible = false;
+      });
+    }
+  }, 100);
+})();
 
 applyEnv();
 applyColors();
