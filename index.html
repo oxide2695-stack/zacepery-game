@@ -1000,7 +1000,7 @@ function loop(now){
     baseRender(sc, cam);
   };
 })();
-(function upgradeV55(){
+  (function upgradeV55(){
   const fightBtn = document.getElementById('fightBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
   if(!fightBtn) return;
 
@@ -1019,7 +1019,6 @@ function loop(now){
   let flyVel = { x: 0, y: 0, z: 0 };
 
   fightBtn.addEventListener('click', () => {
-    // Находим любого активного или ближайшего охранника на крыше
     const gd = guards.find(item => item.active || (item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.2));
     if(!gd || dropPhase > 0) return;
     const dV = gd.c.g.position.distanceTo(vens.g.position);
@@ -1039,20 +1038,16 @@ function loop(now){
     dropBtn.style.display = 'none';
   });
 
+  // Подменяем самый внутренний вызов рендера WebGL, чтобы кадр рисовался ровно 1 раз
+  const coreRender = renderer.render.bind(renderer);
   let lastTime = performance.now();
-  const prevRender = renderer.render.bind(renderer);
 
-  renderer.render = function(sc, cam){
+  function applyCombatAnim(){
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
-    // 1. Сначала даём отработать старым патчам
-    prevRender(sc, cam);
-
-    let needExtraRender = false;
-
-    // 2. Удар ногой с разворота в голову ("Отбить") — рисуем ПОВЕРХ всего
+    // 1. Удар с разворота в голову
     if(kickAnim > 0){
       kickAnim = Math.max(0, kickAnim - dt * 2.1);
       const p = 1 - kickAnim;
@@ -1062,32 +1057,28 @@ function loop(now){
       kicker.legR.position.set(0.35, 0.85, -0.12);
       kicker.armL.rotation.set(0, 0, 1.6);
       kicker.armR.rotation.set(0, 0, -1.2);
-      needExtraRender = true;
     }
 
-    // 3. Охранник вырубается и лежит на крыше 3 секунды (не слазит!)
+    // 2. Охранник лежит в нокауте 3 секунды (не слазит)
     if(koGuard && koTimer > 0 && dropPhase === 0){
       koTimer -= dt;
       game.grab = 0;
-      koGuard.active = false;
       const gObj = koGuard.c.g;
       gObj.visible = true;
       gObj.position.set(carOffsetX - 2.3, 3.16, 1.8);
       gObj.rotation.set(0.25, 0, 1.48);
       dropBtn.style.display = 'inline-block';
       dropBtn.textContent = `🥾 Скинуть охранника (${koTimer.toFixed(1)}с)`;
-      needExtraRender = true;
 
       if(koTimer <= 0){
         gObj.rotation.set(0, 0, 0);
         gObj.position.y = 3.02;
-        koGuard.active = true;
         koGuard = null;
         dropBtn.style.display = 'none';
       }
     }
 
-    // 4. Кат-сцена: Венсус подбегает к охраннику и пинком сбрасывает с крыши
+    // 3. Венсус подбегает и сбрасывает охранника
     if(dropPhase > 0 && koGuard){
       game.grab = 0;
       dropTimer += dt;
@@ -1095,7 +1086,6 @@ function loop(now){
       gObj.visible = true;
       gObj.position.set(carOffsetX - 2.3, 3.16, 1.8);
       gObj.rotation.set(0.25, 0, 1.48);
-      needExtraRender = true;
 
       if(dropPhase === 1){
         const targetX = gObj.position.x + 0.55;
@@ -1131,7 +1121,7 @@ function loop(now){
       }
     }
 
-    // 5. Полёт охранника вниз в сугробы
+    // 4. Полёт охранника вниз в сугробы
     if(flyOffGuard){
       const gObj = flyOffGuard.c.g;
       gObj.visible = true;
@@ -1141,7 +1131,6 @@ function loop(now){
       gObj.rotation.x += 0.22;
       gObj.rotation.z += 0.16;
       flyVel.y -= 0.012;
-      needExtraRender = true;
       if(gObj.position.y < -0.5){
         gObj.visible = false;
         gObj.rotation.set(0, 0, 0);
@@ -1149,12 +1138,11 @@ function loop(now){
         flyOffGuard = null;
       }
     }
+  }
 
-    // Перерисовываем кадр с применёнными анимациями
-    if(needExtraRender) prevRender(sc, cam);
-  };
+  // Запускаем расчёт анимации перед самым рендером сцены без повторного вызова
+  scene.onBeforeRender = applyCombatAnim;
 })();
-
 
   
 applyEnv();
