@@ -307,3 +307,41 @@ rnd.render = function(sc, cm){
   };
 })();
 
+(function fixGuardAndKickRules(){
+  let guardAllowed = false;
+
+  // 1. Запрещаем отбивать охранника не стоя (обязательно нужно встать: g.pose === 0)
+  const kickBtn = document.getElementById('kickBtn');
+  if(kickBtn){
+    kickBtn.addEventListener('click', e => {
+      if(g.pose !== 0){
+        e.stopImmediatePropagation();
+        const prevTxt = kickBtn.textContent;
+        kickBtn.textContent = '⚠️ Встань!';
+        kickBtn.style.background = '#64748b';
+        setTimeout(() => { kickBtn.textContent = prevTxt; kickBtn.style.background = '#f59e0b'; }, 900);
+      }
+    }, true);
+  }
+
+  // 2. Блокируем появление охранника на скорости (он появляется только после стоп-крана)
+  const prevRnd = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    if(g.play){
+      if(g.spd > 15 && !guardAllowed){
+        guard.g.visible = false;
+        g.gdTimer = 5;
+      }
+      if(g.spd <= 15 && g.tgtSpd === 0 && !g.free){
+        guardAllowed = true;
+      }
+      if(!guard.g.visible && g.spd > 20){
+        guardAllowed = false;
+      }
+      if(kickBtn){
+        kickBtn.style.opacity = g.pose === 0 ? '1' : '0.55';
+      }
+    }
+    prevRnd(sc, cm);
+  };
+})();
