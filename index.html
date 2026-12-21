@@ -1001,28 +1001,28 @@ function loop(now){
   };
 })();
   (function upgradeV55(){
-  const fightBtn = document.getElementById('fightBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
+  const fightBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
   if(!fightBtn) return;
 
   const dropBtn = document.createElement('button');
-  dropBtn.className = fightBtn.className;
-  dropBtn.style.cssText = 'display:none; background:#dc2626; color:#fff; border:none; padding:10px 14px; border-radius:12px; font-weight:700; margin-left:6px; box-shadow:0 0 12px rgba(220,38,38,0.6);';
-  fightBtn.parentNode.insertBefore(dropBtn, fightBtn.nextSibling);
+  dropBtn.style.cssText = 'display:none; position:fixed; bottom:74px; right:16px; background:#dc2626; color:#fff; border:none; padding:12px 16px; border-radius:12px; font-weight:700; font-size:14px; box-shadow:0 4px 15px rgba(220,38,38,0.6); z-index:999;';
+  document.body.appendChild(dropBtn);
 
-  let kickTimer = 0;
-  let dropWindow = 0;
+  let kickEnd = 0;
+  let dropEnd = 0;
 
-  // Не блокируем родной клик "Отбить", а просто добавляем мах ногой и окно в 3 секунды
   fightBtn.addEventListener('click', () => {
-    kickTimer = 0.4;
-    dropWindow = 3.0;
-    dropBtn.style.display = 'inline-block';
+    const now = performance.now();
+    kickEnd = now + 400;
+    dropEnd = now + 3000;
+    dropBtn.style.display = 'block';
   });
 
   dropBtn.addEventListener('click', () => {
-    if(dropWindow <= 0) return;
-    kickTimer = 0.5;
-    dropWindow = 0;
+    const now = performance.now();
+    if(now > dropEnd) return;
+    kickEnd = now + 500;
+    dropEnd = 0;
     dropBtn.style.display = 'none';
     if(typeof saveData !== 'undefined' && typeof saveData.coins === 'number'){
       saveData.coins += 25;
@@ -1030,27 +1030,24 @@ function loop(now){
     }
   });
 
-  let prevT = performance.now();
-  scene.onBeforeRender = function(){
+  setInterval(() => {
     const now = performance.now();
-    const dt = Math.min(0.05, (now - prevT) / 1000);
-    prevT = now;
-
-    if(kickTimer > 0){
-      kickTimer = Math.max(0, kickTimer - dt);
+    if(now < kickEnd){
       vens.legR.rotation.set(0, 0, 2.1);
       vens.legR.position.set(0.35, 0.85, -0.12);
     }
-
-    if(dropWindow > 0){
-      dropWindow -= dt;
-      dropBtn.textContent = `🥾 Скинуть охранника (${dropWindow.toFixed(1)}с)`;
-      if(dropWindow <= 0){
+    if(dropEnd > 0){
+      const left = (dropEnd - now) / 1000;
+      if(left > 0){
+        dropBtn.textContent = `🥾 Скинуть охранника (${left.toFixed(1)}с)`;
+      } else {
+        dropEnd = 0;
         dropBtn.style.display = 'none';
       }
     }
-  };
+  }, 50);
 })();
+
 
 applyEnv();
 applyColors();
