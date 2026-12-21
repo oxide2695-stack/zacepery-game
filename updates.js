@@ -72,3 +72,71 @@ rnd.render = function(sc, cm){
   }
   baseRender(sc, cm);
 };
+(function upgradeCabinAndBodies(){
+  // 1. Убираем наезжающий заголовок в левом верхнем углу
+  const titleEl = hub && hub.firstElementChild;
+  if(titleEl && titleEl.textContent.includes('ЗАЦЕПЕРЫ')) titleEl.style.display = 'none';
+
+  // 2. Сглаживаем квадратные конечности и туловище персонажей (цилиндрическая геометрия + контур)
+  [vens, oper, guard].forEach(ch => {
+    ch.g.traverse(o => {
+      if(!o.isMesh || !o.geometry || !o.geometry.parameters) return;
+      const p = o.geometry.parameters;
+      if(p.height >= 0.42 && p.width <= 0.5 && p.depth <= 0.35){
+        o.geometry.dispose();
+        o.geometry = new THREE.CylinderGeometry(p.width * 0.48, p.width * 0.45, p.height, 10);
+        o.children.filter(c => c.isLineSegments).forEach(c => o.remove(c));
+        o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), new THREE.LineBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.55 })));
+      }
+    });
+  });
+
+  // 3. Добавляем горизонтальные швы досок на стены и обводку всей мебели в домике
+  const seamMat = new THREE.MeshBasicMaterial({ color: 0x3e1604 });
+  for(let y = 0.4; y < 3.9; y += 0.42){
+    box(7.9, 0.03, 0.04, seamMat, 0, y, -3.29);
+    box(0.04, 0.03, 6.9, seamMat, -3.79, y, 0);
+    box(0.04, 0.03, 6.9, seamMat, 3.79, y, 0);
+  }
+  cab.traverse(o => {
+    if(o.isMesh && o !== fire){
+      o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), new THREE.LineBasicMaterial({ color: 0x1c0a00, transparent: true, opacity: 0.5 })));
+    }
+  });
+
+  // 4. Лес и земля за окном домика
+  const outGnd = box(14, 0.2, 8, m(0xf1f5f9), -1.3, 0.2, -7.8);
+  const outTrees = [];
+  for(let i = 0; i < 9; i++){
+    const tx = -4.5 + i * 0.85, tz = -5.2 - (i % 3) * 1.4;
+    box(0.18, 1.4, 0.18, m(0x451a03), tx, 0.9, tz);
+    const cr = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.2, 7), m(0x1e3a5f));
+    cr.position.set(tx, 2.3, tz); cab.add(cr); outTrees.push(cr);
+  }
+
+  // 5. Реалистичный огонь в печке (угли, языки пламени и кованая решётка)
+  fire.visible = false;
+  box(0.76, 0.54, 0.06, m(0x090d16), 2.7, 0.65, -1.78);
+  box(0.62, 0.1, 0.08, m(0x991b1b, 0xef4444), 2.7, 0.44, -1.76);
+  const flames = [0xef4444, 0xf97316, 0xfacc15].map((col, idx) => {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.16 - idx * 0.03, 0.38 - idx * 0.05, 5), m(col, col));
+    fl.position.set(2.54 + idx * 0.16, 0.62, -1.75); cab.add(fl); return fl;
+  });
+  [-0.22, 0, 0.22].forEach(dx => box(0.03, 0.52, 0.04, m(0x0f172a), 2.7 + dx, 0.65, -1.72));
+
+  // Анимируем языки пламени и синхронизируем лес за окном с выбранной локацией (Зима/Лето)
+  const prevRnd = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    if(!g.play){
+      const t = performance.now() * 0.008;
+      flames.forEach((fl, i) => {
+        fl.scale.y = 0.8 + Math.sin(t + i * 2.1) * 0.35;
+        fl.position.y = 0.58 + fl.scale.y * 0.08;
+      });
+      const isSnow = save.loc === 'snow';
+      outGnd.material.color.setHex(isSnow ? 0xf1f5f9 : 0x22c55e);
+      outTrees.forEach(c => c.material.color.setHex(isSnow ? 0x1e3a5f : 0x15803d));
+    }
+    prevRnd(sc, cm);
+  };
+})();
