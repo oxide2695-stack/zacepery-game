@@ -1261,6 +1261,83 @@ function loop(now){
     }
   }, 250);
 })();
+(function upgradeLevelsGrid(){
+  const tasks = [
+    { n:'01', t:'Стальной хват', d:'60с на 90+ км/ч (Срыв < 35%)', r:150, ok:s=>s.f90>=60&&!s.bad, p:s=>s.bad?'❌ Срыв >35%':`${Math.floor(s.f90)}/60с` },
+    { n:'02', t:'Паркур вагонов', d:'5-й вагон + 20с на 110+ км/ч', r:300, ok:s=>s.w5>=20, p:s=>`Ваг:${s.w}/5 | ${Math.floor(s.w5)}/20с` },
+    { n:'03', t:'Вышибала', d:'Отбить 4 охранников на 100+ км/ч', r:450, ok:s=>s.fk>=4, p:s=>`Отбито: ${s.fk}/4` },
+    { n:'04', t:'Безумец ветра', d:'35с «Стоя» на 130+ км/ч (Срыв < 50%)', r:700, ok:s=>s.st130>=35&&!s.bad50, p:s=>s.bad50?'❌ Срыв >50%':`${Math.floor(s.st130)}/35с` },
+    { n:'05', t:'Абсолют 700', d:'120с + 150 км/ч + 5-й вагон + 5 отбитий', r:1500, ok:s=>s.tm>=120&&s.ms>=150&&s.mw>=5&&s.k>=5, p:s=>`${Math.floor(s.tm)}/120с | ${Math.floor(s.ms)}/150` }
+  ];
+  let unl = Number(localStorage.getItem('z_unl')) || 1, sel = 1, active = false;
+  let st = { tm:0, f90:0, w5:0, st130:0, k:0, fk:0, ms:0, w:1, mw:1, bad:false, bad50:false, done:false };
+
+  const openBtn = document.createElement('button');
+  openBtn.textContent = '🎯 УРОВНИ (5)';
+  openBtn.style.cssText = 'position:fixed;top:14px;left:14px;background:#0f172a;color:#38bdf8;border:2px solid #38bdf8;padding:8px 14px;border-radius:12px;font-weight:800;z-index:995;';
+  document.body.appendChild(openBtn);
+
+  const scr = document.createElement('div');
+  scr.style.cssText = 'display:none;position:fixed;inset:0;background:#99e2f8;z-index:2000;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,sans-serif;';
+  scr.innerHTML = `<button id="lvBack" style="position:fixed;top:18px;left:18px;width:48px;height:48px;border-radius:14px;background:#132a36;color:#fff;border:none;font-size:22px;font-weight:900;box-shadow:0 4px 0 #375a6b;">‹</button>
+    <div id="lvGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px;"></div>
+    <div id="lvCard" style="background:#132a36;color:#fff;padding:16px 20px;border-radius:18px;width:82%;max-width:340px;text-align:center;box-shadow:0 6px 0 #375a6b;"></div>`;
+  document.body.appendChild(scr);
+
+  const hud = document.createElement('div');
+  hud.style.cssText = 'display:none;position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(19,42,54,0.92);color:#fff;border:1px solid #38bdf8;padding:6px 14px;border-radius:10px;font-size:13px;font-weight:700;z-index:990;text-align:center;pointer-events:none;';
+  document.body.appendChild(hud);
+
+  function renderGrid(){
+    const g = document.getElementById('lvGrid'); g.innerHTML = '';
+    tasks.forEach((t, i) => {
+      const idx = i + 1, locked = idx > unl;
+      const b = document.createElement('button');
+      b.textContent = locked ? '🔒' : t.n;
+      b.style.cssText = `width:72px;height:72px;border-radius:18px;border:${sel===idx?'3px solid #38bdf8':'none'};background:${locked?'#475569':'#132a36'};color:#fff;font-size:21px;font-weight:800;box-shadow:0 5px 0 #375a6b;`;
+      b.onclick = () => { if(!locked){ sel = idx; renderGrid(); } };
+      g.appendChild(b);
+    });
+    const cur = tasks[sel - 1];
+    document.getElementById('lvCard').innerHTML = `<div style="font-size:17px;font-weight:800;color:#38bdf8;">УРОВЕНЬ ${cur.n}: ${cur.t}</div>
+      <div style="font-size:13px;margin:8px 0;color:#e2e8f0;">${cur.d}</div>
+      <div style="font-size:13px;color:#fbbf24;margin-bottom:12px;">Награда: +${cur.r} монет</div>
+      <button id="lvGo" style="background:#10b981;color:#fff;border:none;padding:10px 22px;border-radius:12px;font-weight:800;font-size:15px;">▶ ИГРАТЬ</button>`;
+    document.getElementById('lvGo').onclick = () => {
+      scr.style.display = 'none'; openBtn.style.display = 'none'; active = true;
+      st = { tm:0, f90:0, w5:0, st130:0, k:0, fk:0, ms:0, w:1, mw:1, bad:false, bad50:false, done:false };
+      (document.getElementById('playBtn') || Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('НАЧАТЬ')))?.click();
+    };
+  }
+
+  openBtn.onclick = () => { renderGrid(); scr.style.display = 'flex'; };
+  document.getElementById('lvBack').onclick = () => { scr.style.display = 'none'; };
+  Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Лобби'))?.addEventListener('click', ()=>{ active=false; openBtn.style.display='block'; hud.style.display='none'; });
+  Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Отбить'))?.addEventListener('click', ()=>{
+    if(!active||st.done) return; st.k++;
+    let sp=0; document.querySelectorAll('div,span').forEach(e=>{if(!e.children.length&&e.textContent.includes('км/ч'))sp=parseFloat(e.textContent)||0;});
+    if(sp>=100) st.fk++;
+  });
+
+  setInterval(() => {
+    if(!active){ hud.style.display = 'none'; return; }
+    hud.style.display = 'block';
+    const cur = tasks[sel - 1];
+    if(st.done){ hud.innerHTML = `🏆 УРОВЕНЬ ${cur.n} ПРОЙДЕН! (+${cur.r} монет)`; return; }
+    let sp=0, sl=0, wg=1;
+    document.querySelectorAll('div,span').forEach(e=>{if(!e.children.length){const tx=e.textContent;if(tx.includes('км/ч'))sp=parseFloat(tx)||0;if(tx.includes('Срыв:'))sl=parseFloat(tx.replace(/[^\d.]/g,''))||0;if(tx.includes('Вагон '))wg=parseInt(tx.replace('Вагон ',''))||1;}});
+    const stand = (document.getElementById('poseBtn')?.textContent||'').toLowerCase().includes('стоя');
+    st.tm+=0.25; st.w=wg; if(wg>st.mw)st.mw=wg; if(sp>st.ms)st.ms=sp;
+    if(sp>=90)st.f90+=0.25; if(wg>=5&&sp>=110)st.w5+=0.25; if(sp>=130&&stand)st.st130+=0.25;
+    if(sel===1&&sl>35)st.bad=true; if(sel===4&&sl>50)st.bad50=true;
+    hud.innerHTML = `🎯 <b>Ур. ${cur.n}</b>: ${cur.d}<br><span style="color:#38bdf8">${cur.p(st)}</span>`;
+    if(cur.ok(st)){
+      st.done=true;
+      if(typeof saveData!=='undefined'){ saveData.coins+=cur.r; if(typeof saveGame==='function')saveGame(); }
+      if(sel===unl && unl<5){ unl++; localStorage.setItem('z_unl', unl); }
+    }
+  }, 250);
+})();
 
 applyEnv();
 applyColors();
