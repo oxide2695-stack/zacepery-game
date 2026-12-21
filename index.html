@@ -905,42 +905,82 @@ function loop(now){
   };
 })();
 (function upgradeV54(){
-  function applyRealPose(ch, p, bob){
-    const roofY = 3.02;
-    ch.legL.rotation.set(0, 0, 0); ch.legR.rotation.set(0, 0, 0);
-    ch.armL.rotation.set(0, 0, 0); ch.armR.rotation.set(0, 0, 0);
-    ch.legL.position.set(0, 0.28, 0.12); ch.legR.position.set(0, 0.28, -0.12);
-    ch.armL.position.set(0.1, 0.86, 0.3); ch.armR.position.set(0.1, 0.86, -0.3);
+  function getHudStats(){
+    let pose = 3, slip = 0, speed = 0;
+    const poseTxt = (document.getElementById('poseBtn')?.textContent || '').toLowerCase();
+    if(poseTxt.includes('лёжа') || poseTxt.includes('лежа')) pose = 0;
+    else if(poseTxt.includes('четверень')) pose = 1;
+    else if(poseTxt.includes('сидя')) pose = 2;
 
-    if(p === 0){ // Лёжа на животе
-      ch.g.rotation.z = -1.48;
-      ch.g.position.y = roofY + 0.22;
-      ch.armL.rotation.z = 1.2; ch.armR.rotation.z = 1.2;
-    } else if(p === 1){ // На четвереньках
-      ch.g.rotation.z = -1.18;
-      ch.g.position.y = roofY + 0.56;
-      ch.legL.rotation.z = 1.18; ch.legR.rotation.z = 1.18;
-      ch.armL.rotation.z = 1.18; ch.armR.rotation.z = 1.18;
-    } else if(p === 2){ // Сидя на крыше
-      ch.g.rotation.z = -0.15;
-      ch.g.position.y = roofY - 0.34;
-      ch.legL.rotation.z = 1.45; ch.legR.rotation.z = 1.45;
-      ch.legL.position.set(0.26, 0.45, 0.12); ch.legR.position.set(0.26, 0.45, -0.12);
-    } else { // Стоя
-      ch.g.rotation.z = -0.05 + bob;
-      ch.g.position.y = roofY;
+    document.querySelectorAll('div, span, button').forEach(el => {
+      if(el.children.length === 0){
+        const t = el.textContent;
+        if(t.includes('Срыв:')) slip = parseFloat(t.replace(/[^\d.]/g, '')) || 0;
+        if(t.includes('км/ч')) speed = parseFloat(t.replace(/[^\d.]/g, '')) || 0;
+      }
+    });
+    return { pose, slip: Math.min(1, slip / 100), speed: Math.min(1, speed / 150) };
+  }
+
+  function applyRealPose(ch, st, t, side){
+    if(!ch._anim){
+      ch._anim = { py: 3.02, pz: side > 0 ? 2.28 : 1.32, rx: 0, rz: 0, lrz: 0, lpx: 0, lpy: 0.28, arz: 0, apx: 0.08, apy: 0.86 };
     }
+    const roofY = 3.02;
+    const { pose, slip, speed } = st;
+    const shake = Math.sin(t * (2.5 + speed * 4) + side) * (0.04 + speed * 0.14);
+
+    // Целевые значения для выбранной позы
+    let tg = { py: roofY, pz: side > 0 ? 2.28 : 1.32, rx: 0, rz: 0, lrz: 0, lpx: 0, lpy: 0.28, arz: 0, apx: 0.08, apy: 0.86 };
+
+    if(pose === 0){ // Лёжа на животе
+      tg.rz = -1.52; tg.py = roofY + 0.18;
+      tg.arz = 1.4; tg.apx = 0.26; tg.apy = 1.12;
+    } else if(pose === 1){ // На четвереньках
+      tg.rz = -1.35 + shake * 0.2; tg.py = roofY + 0.56;
+      tg.lrz = 1.35; tg.lpx = 0.26; tg.lpy = 0.52;
+      tg.arz = 1.35; tg.apx = 0.26; tg.apy = 1.08;
+    } else if(pose === 2){ // Сидя на крыше
+      tg.rz = -0.06 + shake * 0.35; tg.py = roofY - 0.46;
+      tg.lrz = 1.54; tg.lpx = 0.32; tg.lpy = 0.54;
+      tg.arz = 0.25; tg.apx = -0.04; tg.apy = 0.78;
+    } else { // Стоя еле держась на ветру
+      tg.rz = 0.24 + speed * 0.32 + shake;
+      tg.py = roofY - 0.05 - speed * 0.06;
+      tg.lrz = -0.15;
+      tg.arz = 1.15 + Math.sin(t * 4) * (0.2 + speed * 0.5);
+    }
+
+    // Эффект срыва (сползание к краю и вниз)
+    if(slip > 0.01){
+      tg.pz += side * (slip * 0.68);
+      tg.py -= slip * 0.72;
+      tg.rx = side * (slip * 0.85);
+      if(slip > 0.25) tg.arz = 2.35;
+    }
+
+    // Плавный, но быстрый переход (0.2 за кадр)
+    const k = 0.2;
+    const a = ch._anim;
+    for(const key in tg) a[key] = THREE.MathUtils.lerp(a[key], tg[key], k);
+
+    ch.g.position.set(ch.g.position.x, a.py, a.pz);
+    ch.g.rotation.set(a.rx, 0, a.rz);
+    ch.legL.rotation.set(0, 0, a.lrz); ch.legR.rotation.set(0, 0, pose === 3 ? -a.lrz : a.lrz);
+    ch.legL.position.set(a.lpx, a.lpy, 0.12); ch.legR.position.set(a.lpx, a.lpy, -0.12);
+    ch.armL.rotation.set(0, 0, a.arz); ch.armR.rotation.set(0, 0, a.arz);
+    ch.armL.position.set(a.apx, a.apy, 0.3); ch.armR.position.set(a.apx, a.apy, -0.3);
   }
 
   const baseRender = renderer.render.bind(renderer);
   renderer.render = function(sc, cam){
     const t = performance.now() * 0.005;
-    const bob = Math.sin(t) * 0.03;
-    applyRealPose(vens, game.pose, bob);
-    applyRealPose(oper, game.pose, -bob);
+    const st = getHudStats();
+    applyRealPose(vens, st, t, 1);
+    applyRealPose(oper, st, t, -1);
 
-    // Анимация захвата ближайшего и утаскивания к лестнице
-    const activeGd = guards.find(item => item.active && item.stage === 'roof');
+    // Анимация захвата ближайшего охранником и утаскивания к лестнице
+    const activeGd = guards.find(item => item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.6);
     if(activeGd && game.grab > 0){
       const dV = activeGd.c.g.position.distanceTo(vens.g.position);
       const dO = activeGd.c.g.position.distanceTo(oper.g.position);
@@ -948,20 +988,19 @@ function loop(now){
       const pull = Math.min(1, game.grab / 100);
       const ladderX = carOffsetX - 3.6;
 
-      // Охранник тянет руки вперёд и пятится к лестнице
-      activeGd.c.armL.rotation.z = 1.35;
-      activeGd.c.armR.rotation.z = 1.35;
-      activeGd.c.g.position.x = THREE.MathUtils.lerp(target.g.position.x - 0.65, ladderX, pull * 0.65);
-      activeGd.c.g.position.z = THREE.MathUtils.lerp(activeGd.c.g.position.z, target.g.position.z, 0.15);
+      activeGd.c.armL.rotation.z = 1.4;
+      activeGd.c.armR.rotation.z = 1.4;
+      activeGd.c.g.position.x = THREE.MathUtils.lerp(target.g.position.x - 0.62, ladderX, pull * 0.7);
+      activeGd.c.g.position.z = THREE.MathUtils.lerp(activeGd.c.g.position.z, target.g.position.z, 0.2);
 
-      // Схваченный персонаж упирается и скользит за охранником к краю крыши
-      target.g.position.x = activeGd.c.g.position.x + 0.62;
-      target.g.rotation.z = -0.45 + Math.sin(t * 4) * 0.08;
+      target.g.position.x = activeGd.c.g.position.x + 0.6;
+      target.g.rotation.z = -0.42 + Math.sin(t * 5) * 0.08;
       target.armL.rotation.z = 2.2; target.armR.rotation.z = 2.2;
     }
     baseRender(sc, cam);
   };
 })();
+
 
   
 applyEnv();
