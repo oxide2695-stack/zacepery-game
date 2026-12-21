@@ -130,3 +130,69 @@ rnd.render = function(sc, cm){
   }
   baseRender(sc, cm);
 };
+(function upgradeInvTable(){
+  const INV_COLS = [
+    { id:'v', title:'СКИН (Венсус)', items:[
+      {k:'default', n:'Классика', p:0, c:0x2563eb, ch:0xf8fafc, pt:0x1e293b},
+      {k:'fire', n:'Огненный', p:250, c:0x18181b, ch:0xf97316, pt:0x451a03},
+      {k:'cyber', n:'Киберпанк', p:500, c:0x3b0764, ch:0x06b6d4, pt:0x0f172a},
+      {k:'oxide', n:'OXIDE ⚡', p:1500, c:0x090d16, ch:0xfacc15, pt:0x171717}
+    ]},
+    { id:'a', title:'АКСЕССУАР', items:[
+      {k:'none', n:'Без акс.', p:0},
+      {k:'bag', n:'Рюкзак PRO', p:200, col:0x0284c7},
+      {k:'cap', n:'Кепка 700', p:350, col:0xef4444},
+      {k:'halo', n:'Неон-нимб', p:800, col:0x22c55e}
+    ]},
+    { id:'g', title:'СКИН (Охранник)', items:[
+      {k:'g_def', n:'Стандарт', p:0, c:0x1e293b, v:0xeab308},
+      {k:'g_swat', n:'ОМОН', p:300, c:0x090d16, v:0x1e3a8a},
+      {k:'g_gold', n:'Элита', p:600, c:0x78350f, v:0xfacc15},
+      {k:'g_snow', n:'Зимний', p:450, c:0x475569, v:0x38bdf8}
+    ]},
+    { id:'o', title:'СКИН (Оператор)', items:[
+      {k:'o_def', n:'Красный', p:0, c:0xdc2626, ch:0x1e293b},
+      {k:'o_cam', n:'Хаки', p:250, c:0x3f6212, ch:0x1c1917},
+      {k:'o_neon', n:'Неон', p:550, c:0x4c1d95, ch:0x22d3ee},
+      {k:'o_pro', n:'Студия', p:900, c:0x0f172a, ch:0xf8fafc}
+    ]}
+  ];
+  const sb = document.getElementById('shopBtn');
+  if(sb) sb.innerHTML = '🎒 Инвентарь';
+  const sc = document.getElementById('shopScr');
+  if(sc) sc.innerHTML = `<div style="font-size:18px;font-weight:900;color:#38bdf8;margin-bottom:8px">🎒 ИНВЕНТАРЬ И СКИНЫ</div>
+    <div id="invGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:96%;max-width:480px;background:#0f172a;padding:8px;border-radius:14px;border:2px solid #334155"></div>
+    <button id="invClose" class="btn" style="background:#ef4444;margin-top:10px">Закрыть</button>`;
+  document.getElementById('invClose').onclick = () => sc.style.display = 'none';
+  const sel = JSON.parse(localStorage.getItem('z_inv') || '{"v":"default","a":"none","g":"g_def","o":"o_def"}');
+  const own = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+  function paint(){
+    const vI = INV_COLS[0].items.find(x=>x.k===sel.v) || INV_COLS[0].items[0];
+    vens.coatMat.color.setHex(vI.c); vens.chestMat.color.setHex(vI.ch); vens.pantsMat.color.setHex(vI.pt);
+    const gI = INV_COLS[2].items.find(x=>x.k===sel.g) || INV_COLS[2].items[0];
+    guard.coatMat.color.setHex(gI.c); guard.chestMat.color.setHex(gI.v);
+    const oI = INV_COLS[3].items.find(x=>x.k===sel.o) || INV_COLS[3].items[0];
+    oper.coatMat.color.setHex(oI.c); oper.chestMat.color.setHex(oI.ch);
+  }
+  function renderGrid(){
+    const gEl = document.getElementById('invGrid'); gEl.innerHTML = '';
+    INV_COLS.forEach(col => {
+      const box = document.createElement('div');
+      box.innerHTML = `<div style="font-size:10px;font-weight:900;color:#38bdf8;text-align:center;margin-bottom:4px">${col.title}</div>`;
+      col.items.forEach(it => {
+        const b = document.createElement('button');
+        const has = own.has(it.k), act = sel[col.id] === it.k;
+        b.style.cssText = `width:100%;margin-bottom:4px;padding:6px 2px;border-radius:8px;border:1px solid ${act?'#10b981':'#475569'};background:${act?'#064e3b':'#1e293b'};color:#fff;font-size:10px;font-weight:700`;
+        b.innerHTML = `${it.n}<br><span style="color:#fbbf24">${act?'✓ Надето':has?'Выбрать':it.p+'💎'}</span>`;
+        b.onclick = () => {
+          if(!has && save.coins >= it.p){ save.coins -= it.p; own.add(it.k); saveGame(); localStorage.setItem('z_own', JSON.stringify([...own])); }
+          if(own.has(it.k)){ sel[col.id] = it.k; localStorage.setItem('z_inv', JSON.stringify(sel)); paint(); renderGrid(); }
+        };
+        box.appendChild(b);
+      });
+      gEl.appendChild(box);
+    });
+  }
+  if(sb) sb.onclick = () => { renderGrid(); sc.style.display = 'flex'; };
+  paint();
+})();
