@@ -803,7 +803,31 @@ function loop(now){
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
-
+(function upgradeV51(){
+  const wRoof = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  trainGroup.children.forEach(w => {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.14, 2.2), wRoof);
+    cap.position.y = 2.95;
+    w.add(cap);
+  });
+})();
+(function upgradeModelsAndSnow(){
+  const origEnv = applyEnv;
+  applyEnv = function(){
+    origEnv();
+    if(saveData.loc === 'snow'){
+      groundMat.color.setHex(0x9fb8d4);
+      trees.forEach(t => t.crownMat.color.setHex(0x1e3f32));
+    }
+  };
+  [vens, oper, ...guards.map(x => x.c)].forEach((ch, idx) => {
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.44, 0.3), new THREE.MeshLambertMaterial({ color: idx===1 ? 0x0f172a : 0x334155 }));
+    pack.position.set(-0.26, 0.88, 0);
+    ch.g.add(pack);
+    ch.g.scale.set(1.12, 1.15, 1.12);
+  });
+})();
+  
 applyEnv();
 applyColors();
 updateHUD();
