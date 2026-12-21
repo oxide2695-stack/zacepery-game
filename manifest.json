@@ -4,7 +4,7 @@
   "start_url": "/zacepery-game/",
   "scope": "/zacepery-game/",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
