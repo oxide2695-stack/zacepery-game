@@ -1133,6 +1133,135 @@ function loop(now){
   };
 })();
 
+  (function upgradeLevels5(){
+  const LEVELS = [
+    {
+      id: 1, name: 'Ур. 1: Стальной хват',
+      desc: '60с на 90+ км/ч (Срыв не выше 35%)', reward: 150,
+      check: s => s.fast90 >= 60 && !s.failSlip,
+      prog: s => s.failSlip ? '❌ Срыв превысил 35%! Перезапусти' : `${Math.min(60, Math.floor(s.fast90))}/60с (90+ км/ч)`
+    },
+    {
+      id: 2, name: 'Ур. 2: Мастер паркура',
+      desc: 'Дойти до 5-го вагона и выжить 20с на 110+ км/ч', reward: 300,
+      check: s => s.wag5Time >= 20,
+      prog: s => `Вагон: ${s.curWag}/5 | На 5-м (110+): ${Math.min(20, Math.floor(s.wag5Time))}/20с`
+    },
+    {
+      id: 3, name: 'Ур. 3: Вышибала',
+      desc: 'Отбить 4 охранников на скорости 100+ км/ч', reward: 450,
+      check: s => s.fastKicks >= 4,
+      prog: s => `Отбито на 100+ км/ч: ${Math.min(4, s.fastKicks)}/4`
+    },
+    {
+      id: 4, name: 'Ур. 4: Безумец на ветру',
+      desc: '35с «Стоя» на 130+ км/ч (Срыв < 50%)', reward: 700,
+      check: s => s.stand130 >= 35 && !s.failSlip50,
+      prog: s => s.failSlip50 ? '❌ Срыв превысил 50%! Перезапусти' : `Стоя 130+: ${Math.min(35, Math.floor(s.stand130))}/35с`
+    },
+    {
+      id: 5, name: 'Ур. 5: Абсолют 700',
+      desc: '120с + 150 км/ч + 5-й вагон + 5 отбитий', reward: 1500,
+      check: s => s.time >= 120 && s.maxSpd >= 150 && s.maxWag >= 5 && s.kicks >= 5,
+      prog: s => `${Math.min(120,Math.floor(s.time))}/120с | ${Math.floor(s.maxSpd)}/150км/ч | Ваг:${s.maxWag}/5 | Бой:${s.kicks}/5`
+    }
+  ];
+
+  let curLvl = Number(localStorage.getItem('zacep_lvl')) || 1;
+  if(curLvl > 5) curLvl = 5;
+  let st = { time: 0, fast90: 0, wag5Time: 0, stand130: 0, kicks: 0, fastKicks: 0, maxSpd: 0, curWag: 1, maxWag: 1, failSlip: false, failSlip50: false, done: false };
+
+  const hud = document.createElement('div');
+  hud.style.cssText = 'position:fixed; top:54px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.92); color:#f8fafc; border:1px solid #f43f5e; padding:7px 14px; border-radius:10px; font-size:13px; font-weight:700; z-index:990; text-align:center; pointer-events:none; box-shadow:0 4px 15px rgba(244,63,94,0.35);';
+  document.body.appendChild(hud);
+
+  const lobbySel = document.createElement('button');
+  lobbySel.style.cssText = 'position:fixed; top:14px; left:14px; background:#e11d48; color:#fff; border:none; padding:8px 12px; border-radius:10px; font-weight:700; font-size:13px; z-index:995; box-shadow:0 2px 10px rgba(225,29,72,0.5);';
+  document.body.appendChild(lobbySel);
+
+  function updLobbyBtn(){
+    const L = LEVELS[curLvl - 1];
+    lobbySel.textContent = `🔥 ${L.name} (+${L.reward}💎)`;
+  }
+  updLobbyBtn();
+
+  lobbySel.addEventListener('click', () => {
+    curLvl = curLvl >= 5 ? 1 : curLvl + 1;
+    localStorage.setItem('zacep_lvl', curLvl);
+    updLobbyBtn();
+  });
+
+  const playBtn = document.getElementById('playBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('НАЧАТЬ'));
+  if(playBtn){
+    playBtn.addEventListener('click', () => {
+      st = { time: 0, fast90: 0, wag5Time: 0, stand130: 0, kicks: 0, fastKicks: 0, maxSpd: 0, curWag: 1, maxWag: 1, failSlip: false, failSlip50: false, done: false };
+      lobbySel.style.display = 'none';
+    });
+  }
+
+  const lobbyBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Лобби'));
+  if(lobbyBtn) lobbyBtn.addEventListener('click', () => { lobbySel.style.display = 'block'; hud.style.display = 'none'; });
+
+  const fightBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
+  if(fightBtn) fightBtn.addEventListener('click', () => {
+    if(st.done) return;
+    st.kicks++;
+    let spd = 0;
+    document.querySelectorAll('div, span').forEach(el => {
+      if(el.children.length === 0 && el.textContent.includes('км/ч')) spd = parseFloat(el.textContent) || 0;
+    });
+    if(spd >= 100) st.fastKicks++;
+  });
+
+  setInterval(() => {
+    const isPlaying = lobbySel.style.display === 'none' && (!document.getElementById('gameOverModal') || document.getElementById('gameOverModal').style.display === 'none');
+    if(!isPlaying){ hud.style.display = 'none'; return; }
+
+    hud.style.display = 'block';
+    const L = LEVELS[curLvl - 1];
+    if(st.done){
+      hud.innerHTML = `🏆 <b>${L.name} ПРОЙДЕН!</b> (+${L.reward} монет)`;
+      return;
+    }
+
+    let spd = 0, slip = 0, wag = 1;
+    document.querySelectorAll('div, span').forEach(el => {
+      if(el.children.length === 0){
+        const t = el.textContent;
+        if(t.includes('км/ч')) spd = parseFloat(t) || 0;
+        if(t.includes('Срыв:')) slip = parseFloat(t.replace(/[^\d.]/g, '')) || 0;
+        if(t.includes('Вагон ')) wag = parseInt(t.replace('Вагон ', '')) || 1;
+      }
+    });
+    const isStand = (document.getElementById('poseBtn')?.textContent || '').toLowerCase().includes('стоя');
+
+    st.time += 0.25;
+    st.curWag = wag;
+    if(wag > st.maxWag) st.maxWag = wag;
+    if(spd > st.maxSpd) st.maxSpd = spd;
+    if(spd >= 90) st.fast90 += 0.25;
+    if(wag >= 5 && spd >= 110) st.wag5Time += 0.25;
+    if(spd >= 130 && isStand) st.stand130 += 0.25;
+    if(curLvl === 1 && slip > 35) st.failSlip = true;
+    if(curLvl === 4 && slip > 50) st.failSlip50 = true;
+
+    hud.innerHTML = `🔥 <b>${L.name}</b>: ${L.desc}<br><span style="color:#fda4af">${L.prog(st)}</span>`;
+
+    if(L.check(st)){
+      st.done = true;
+      if(typeof saveData !== 'undefined' && typeof saveData.coins === 'number'){
+        saveData.coins += L.reward;
+        if(typeof saveGame === 'function') saveGame();
+      }
+      if(curLvl < 5){
+        curLvl++;
+        localStorage.setItem('zacep_lvl', curLvl);
+        updLobbyBtn();
+      }
+    }
+  }, 250);
+})();
+
 applyEnv();
 applyColors();
 updateHUD();
