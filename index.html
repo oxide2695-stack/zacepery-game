@@ -904,6 +904,64 @@ function loop(now){
     origRender(sc, cam);
   };
 })();
+(function upgradeV54(){
+  function applyRealPose(ch, p, bob){
+    const roofY = 3.02;
+    ch.legL.rotation.set(0, 0, 0); ch.legR.rotation.set(0, 0, 0);
+    ch.armL.rotation.set(0, 0, 0); ch.armR.rotation.set(0, 0, 0);
+    ch.legL.position.set(0, 0.28, 0.12); ch.legR.position.set(0, 0.28, -0.12);
+    ch.armL.position.set(0.1, 0.86, 0.3); ch.armR.position.set(0.1, 0.86, -0.3);
+
+    if(p === 0){ // Лёжа на животе
+      ch.g.rotation.z = -1.48;
+      ch.g.position.y = roofY + 0.22;
+      ch.armL.rotation.z = 1.2; ch.armR.rotation.z = 1.2;
+    } else if(p === 1){ // На четвереньках
+      ch.g.rotation.z = -1.18;
+      ch.g.position.y = roofY + 0.56;
+      ch.legL.rotation.z = 1.18; ch.legR.rotation.z = 1.18;
+      ch.armL.rotation.z = 1.18; ch.armR.rotation.z = 1.18;
+    } else if(p === 2){ // Сидя на крыше
+      ch.g.rotation.z = -0.15;
+      ch.g.position.y = roofY - 0.34;
+      ch.legL.rotation.z = 1.45; ch.legR.rotation.z = 1.45;
+      ch.legL.position.set(0.26, 0.45, 0.12); ch.legR.position.set(0.26, 0.45, -0.12);
+    } else { // Стоя
+      ch.g.rotation.z = -0.05 + bob;
+      ch.g.position.y = roofY;
+    }
+  }
+
+  const baseRender = renderer.render.bind(renderer);
+  renderer.render = function(sc, cam){
+    const t = performance.now() * 0.005;
+    const bob = Math.sin(t) * 0.03;
+    applyRealPose(vens, game.pose, bob);
+    applyRealPose(oper, game.pose, -bob);
+
+    // Анимация захвата ближайшего и утаскивания к лестнице
+    const activeGd = guards.find(item => item.active && item.stage === 'roof');
+    if(activeGd && game.grab > 0){
+      const dV = activeGd.c.g.position.distanceTo(vens.g.position);
+      const dO = activeGd.c.g.position.distanceTo(oper.g.position);
+      const target = dV <= dO ? vens : oper;
+      const pull = Math.min(1, game.grab / 100);
+      const ladderX = carOffsetX - 3.6;
+
+      // Охранник тянет руки вперёд и пятится к лестнице
+      activeGd.c.armL.rotation.z = 1.35;
+      activeGd.c.armR.rotation.z = 1.35;
+      activeGd.c.g.position.x = THREE.MathUtils.lerp(target.g.position.x - 0.65, ladderX, pull * 0.65);
+      activeGd.c.g.position.z = THREE.MathUtils.lerp(activeGd.c.g.position.z, target.g.position.z, 0.15);
+
+      // Схваченный персонаж упирается и скользит за охранником к краю крыши
+      target.g.position.x = activeGd.c.g.position.x + 0.62;
+      target.g.rotation.z = -0.45 + Math.sin(t * 4) * 0.08;
+      target.armL.rotation.z = 2.2; target.armR.rotation.z = 2.2;
+    }
+    baseRender(sc, cam);
+  };
+})();
 
   
 applyEnv();
