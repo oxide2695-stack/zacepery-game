@@ -1000,153 +1000,58 @@ function loop(now){
     baseRender(sc, cam);
   };
 })();
-(function upgradeV55(){
+  (function upgradeV55(){
   const fightBtn = document.getElementById('fightBtn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Отбить'));
   if(!fightBtn) return;
 
   const dropBtn = document.createElement('button');
   dropBtn.className = fightBtn.className;
-  dropBtn.style.cssText = 'display:none; background:#dc2626; color:#fff; border:none; padding:10px 14px; border-radius:12px; font-weight:700; margin-left:6px; box-shadow:0 0 15px rgba(220,38,38,0.6); z-index:99;';
+  dropBtn.style.cssText = 'display:none; background:#dc2626; color:#fff; border:none; padding:10px 14px; border-radius:12px; font-weight:700; margin-left:6px; box-shadow:0 0 12px rgba(220,38,38,0.6);';
   fightBtn.parentNode.insertBefore(dropBtn, fightBtn.nextSibling);
 
-  let kickAnim = 0;
-  let kicker = vens;
-  let koTimer = 0;
-  let koGuard = null;
-  let dropPhase = 0;
-  let dropTimer = 0;
-  let flyOffGuard = null;
-  let flyVel = { x: 0, y: 0, z: 0 };
+  let kickTimer = 0;
+  let dropWindow = 0;
 
-  // Перехватываем клик ПОЛНОСТЬЮ, чтобы старый багованный код кнопки не запускался
-  fightBtn.addEventListener('click', (e) => {
-    e.stopImmediatePropagation();
-    e.preventDefault();
-
-    const gd = guards.find(item => item.active || (item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.0));
-    if(!gd || dropPhase > 0) return;
-
-    const dV = gd.c.g.position.distanceTo(vens.g.position);
-    const dO = gd.c.g.position.distanceTo(oper.g.position);
-    kicker = dV <= dO ? vens : oper;
-    kickAnim = 1.0;
-    koGuard = gd;
-    koTimer = 3.0;
-    game.grab = 0;
-    if(typeof game.grabTarget !== 'undefined') game.grabTarget = null;
-  }, true);
-
-  dropBtn.addEventListener('click', (e) => {
-    e.stopImmediatePropagation();
-    if(!koGuard || koTimer <= 0 || dropPhase > 0) return;
-    dropPhase = 1;
-    dropTimer = 0;
-    koTimer = 0;
-    dropBtn.style.display = 'none';
+  // Не блокируем родной клик "Отбить", а просто добавляем мах ногой и окно в 3 секунды
+  fightBtn.addEventListener('click', () => {
+    kickTimer = 0.4;
+    dropWindow = 3.0;
+    dropBtn.style.display = 'inline-block';
   });
 
-  let lastTime = performance.now();
+  dropBtn.addEventListener('click', () => {
+    if(dropWindow <= 0) return;
+    kickTimer = 0.5;
+    dropWindow = 0;
+    dropBtn.style.display = 'none';
+    if(typeof saveData !== 'undefined' && typeof saveData.coins === 'number'){
+      saveData.coins += 25;
+      if(typeof saveGame === 'function') saveGame();
+    }
+  });
 
+  let prevT = performance.now();
   scene.onBeforeRender = function(){
     const now = performance.now();
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
+    const dt = Math.min(0.05, (now - prevT) / 1000);
+    prevT = now;
 
-    // 1. Удар с разворота в голову
-    if(kickAnim > 0){
-      kickAnim = Math.max(0, kickAnim - dt * 2.1);
-      const p = 1 - kickAnim;
-      kicker.g.position.y = 3.02 + Math.sin(p * Math.PI) * 0.85;
-      kicker.g.rotation.set(0, p * Math.PI * 2, -0.35);
-      kicker.legR.rotation.set(0, 0, 2.25);
-      kicker.legR.position.set(0.35, 0.85, -0.12);
-      kicker.armL.rotation.set(0, 0, 1.6);
-      kicker.armR.rotation.set(0, 0, -1.2);
+    if(kickTimer > 0){
+      kickTimer = Math.max(0, kickTimer - dt);
+      vens.legR.rotation.set(0, 0, 2.1);
+      vens.legR.position.set(0.35, 0.85, -0.12);
     }
 
-    // 2. Охранник лежит в нокауте 3 секунды
-    if(koGuard && koTimer > 0 && dropPhase === 0){
-      koTimer -= dt;
-      game.grab = 0;
-      const gObj = koGuard.c.g;
-      gObj.visible = true;
-      gObj.position.set(carOffsetX - 2.3, 3.16, 1.8);
-      gObj.rotation.set(0.25, 0, 1.48);
-      dropBtn.style.display = 'inline-block';
-      dropBtn.textContent = `🥾 Скинуть охранника (${koTimer.toFixed(1)}с)`;
-
-      if(koTimer <= 0){
-        gObj.rotation.set(0, 0, 0);
-        gObj.position.y = 3.02;
-        koGuard = null;
+    if(dropWindow > 0){
+      dropWindow -= dt;
+      dropBtn.textContent = `🥾 Скинуть охранника (${dropWindow.toFixed(1)}с)`;
+      if(dropWindow <= 0){
         dropBtn.style.display = 'none';
-      }
-    }
-
-    // 3. Венсус подбегает и сбрасывает охранника
-    if(dropPhase > 0 && koGuard){
-      game.grab = 0;
-      dropTimer += dt;
-      const gObj = koGuard.c.g;
-      gObj.visible = true;
-      gObj.position.set(carOffsetX - 2.3, 3.16, 1.8);
-      gObj.rotation.set(0.25, 0, 1.48);
-
-      if(dropPhase === 1){
-        const targetX = gObj.position.x + 0.55;
-        vens.g.position.x = THREE.MathUtils.lerp(vens.g.position.x, targetX, 0.25);
-        vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, gObj.position.z, 0.25);
-        vens.g.position.y = 3.02 + Math.abs(Math.sin(now * 0.03)) * 0.14;
-        vens.g.rotation.set(0, Math.PI, -0.25);
-        const runSwing = Math.sin(now * 0.03) * 0.95;
-        vens.legL.rotation.set(0, 0, runSwing); vens.legR.rotation.set(0, 0, -runSwing);
-        vens.armL.rotation.set(0, 0, -runSwing); vens.armR.rotation.set(0, 0, runSwing);
-
-        if(Math.abs(vens.g.position.x - targetX) < 0.2 || dropTimer > 0.45){
-          dropPhase = 2;
-          dropTimer = 0;
-        }
-      } else if(dropPhase === 2){
-        vens.g.position.set(gObj.position.x + 0.52, 3.02, gObj.position.z);
-        vens.g.rotation.set(0, Math.PI, 0.3);
-        vens.legR.rotation.set(0, 0, 1.95);
-        vens.legR.position.set(0.32, 0.72, -0.12);
-        vens.armL.rotation.set(0, 0, -0.8); vens.armR.rotation.set(0, 0, 1.2);
-
-        if(dropTimer > 0.25){
-          flyOffGuard = koGuard;
-          flyVel = { x: -0.12, y: 0.15, z: 0.26 };
-          if(typeof saveData !== 'undefined' && typeof saveData.coins === 'number'){
-            saveData.coins += 25;
-            if(typeof saveGame === 'function') saveGame();
-          }
-          koGuard = null;
-          dropPhase = 0;
-        }
-      }
-    }
-
-    // 4. Полёт охранника вниз в сугробы
-    if(flyOffGuard){
-      const gObj = flyOffGuard.c.g;
-      gObj.visible = true;
-      gObj.position.x += flyVel.x;
-      gObj.position.y += flyVel.y;
-      gObj.position.z += flyVel.z;
-      gObj.rotation.x += 0.22;
-      gObj.rotation.z += 0.16;
-      flyVel.y -= 0.012;
-      if(gObj.position.y < -0.5){
-        gObj.visible = false;
-        gObj.rotation.set(0, 0, 0);
-        flyOffGuard.active = false;
-        flyOffGuard = null;
       }
     }
   };
 })();
 
-  
 applyEnv();
 applyColors();
 updateHUD();
