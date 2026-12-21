@@ -388,3 +388,76 @@ rnd.render = function(sc, cm){
     }
   }, 150);
 })();
+(function upgradeFallGameOver(){
+  // 1. Окно проигрыша при падении с поезда
+  const overScr = document.createElement('div');
+  overScr.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(9,13,22,0.92);backdrop-filter:blur(6px);z-index:60;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center';
+  overScr.innerHTML = `
+    <div style="font-size:28px;font-weight:900;color:#ef4444">💥 СРЫВ С ПОЕЗДА!</div>
+    <div id="overDesc" style="font-size:14px;color:#e2e8f0;max-width:300px"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button id="overRetry" class="btn" style="background:#10b981;padding:12px 20px;font-size:14px">🔄 Заново</button>
+      <button id="overLobby" class="btn" style="background:#475569;padding:12px 20px;font-size:14px">🏠 В лобби</button>
+    </div>
+  `;
+  document.body.appendChild(overScr);
+
+  document.getElementById('overRetry').onclick = () => {
+    overScr.style.display = 'none';
+    startGame(g.free, g.lvlIdx);
+  };
+  document.getElementById('overLobby').onclick = () => {
+    overScr.style.display = 'none';
+    document.getElementById('exitBtn')?.click();
+  };
+
+  // 2. Отслеживаем время висения на краю (3.5 сек на спасение)
+  let hangTimer = 0, falling = false, fallY = 2.1, lastT = performance.now();
+  const helpBtn = document.getElementById('helpBtn');
+
+  const prevRnd = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if(g.play && !g.free && g.intro <= 0){
+      if(falling){
+        // Анимация падения персонажа вниз за пределы поезда
+        const vC = g.victim === 'oper' ? oper : vens;
+        fallY -= dt * 9.5;
+        vC.g.position.y = fallY;
+        vC.g.rotation.z += dt * 6;
+        if(fallY <= -1.2){
+          falling = false;
+          g.play = false;
+          document.getElementById('hud').style.display = 'none';
+          const who = g.victim === 'oper' ? 'Оператор' : 'Венсус';
+          document.getElementById('overDesc').textContent = `${who} сорвался на скорости ${Math.round(g.spd)} км/ч! Вы продержались ${Math.floor(ls.tm)} сек.`;
+          overScr.style.display = 'flex';
+        }
+      } else if(g.risk >= 98 && g.rescue === 0 && g.victim){
+        hangTimer += dt;
+        const left = Math.max(0, 3.5 - hangTimer).toFixed(1);
+        if(helpBtn) helpBtn.textContent = `🤝 ПОМОЧЬ! (${left}с)`;
+
+        if(hangTimer >= 3.5){
+          // Время вышло — персонаж срывается вниз!
+          hangTimer = 0;
+          falling = true;
+          fallY = 2.1;
+          if(helpBtn) helpBtn.style.display = 'none';
+        }
+      } else {
+        hangTimer = 0;
+        if(helpBtn && g.risk < 98) helpBtn.textContent = '🤝 ПОМОЧЬ!';
+      }
+    } else {
+      hangTimer = 0;
+      falling = false;
+    }
+
+    prevRnd(sc, cm);
+  };
+})();
+
