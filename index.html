@@ -1625,7 +1625,6 @@ function loop(now){
     if(victim) rescueAnim = 0.01;
   }, true);
 
-  // Перехватываем самый внутренний рендер, чтобы перезаписать координаты ДО отрисовки кадра
   const origRender = renderer.render.bind(renderer);
   renderer.render = function(sc, cam){
     const now = performance.now();
@@ -1634,6 +1633,7 @@ function loop(now){
 
     const risk = typeof game !== 'undefined' ? game.risk : 0;
     const isHanging = typeof game !== 'undefined' && game.rescueTime > 0;
+    const roofY = 3.02;
 
     if(risk > 5 && !victim && rescueAnim === 0){
       victim = Math.random() < 0.5 ? 'vens' : 'oper';
@@ -1642,7 +1642,15 @@ function loop(now){
       victim = null;
     }
 
-    // Временно обнуляем визуальный срыв в старом патче, чтобы он не стягивал обоих героев
+    // Жёстко удерживаем обоих на крыше (y >= 3.02), чтобы никто не проваливался внутрь вагона
+    [vens, oper].forEach((ch, idx) => {
+      if(ch.g.position.y < roofY && !isHanging && rescueAnim === 0){
+        ch.g.position.y = roofY;
+      }
+      ch.g.position.z = idx === 0 ? 2.28 : 1.32;
+      ch.g.rotation.x = 0;
+    });
+
     if(victim){
       const vCh = victim === 'oper' ? oper : vens;
       const hCh = victim === 'oper' ? vens : oper;
@@ -1652,54 +1660,56 @@ function loop(now){
       const slipRatio = isHanging ? 1 : Math.min(1, risk / 100);
 
       if(rescueAnim === 0){
-        // 1. Второй персонаж (спасатель) ВСЕГДА остаётся на своём месте на крыше
-        hCh.g.position.set(hCh.g.position.x, 3.02, baseZ_H);
-        hCh.g.rotation.set(0, 0, -0.05);
-        hCh.armL.rotation.set(0, 0, 0.3);
-        hCh.armR.rotation.set(0, 0, 0.3);
+        // 1. Спасатель всегда остаётся на крыше в своей позе (не уходит под крышу)
+        hCh.g.position.z = baseZ_H;
+        hCh.g.position.y = Math.max(roofY, hCh.g.position.y);
+        hCh.g.rotation.x = 0;
 
-        // 2. Сползает и висит ТОЛЬКО выбранная жертва (50/50)
+        // 2. Жертва сначала скользит по поверхности крыши к краю, и только за бортом опускается вниз
         if(isHanging){
-          const edgeZ = vSide > 0 ? 2.98 : 0.62;
-          vCh.g.position.set(vCh.g.position.x, 2.08 + Math.sin(now * 0.012) * 0.05, edgeZ);
-          vCh.g.rotation.set(vSide * 0.25, 0, 0);
+          const edgeZ = vSide > 0 ? 3.08 : 0.52;
+          vCh.g.position.set(vCh.g.position.x, 2.05 + Math.sin(now * 0.012) * 0.05, edgeZ);
+          vCh.g.rotation.set(vSide * 0.18, 0, 0);
           vCh.armL.rotation.set(0, 0, 2.85);
           vCh.armR.rotation.set(0, 0, 2.65);
           vCh.legL.rotation.set(0, 0, -0.15 + Math.sin(now * 0.015) * 0.25);
           vCh.legR.rotation.set(0, 0, 0.15 - Math.sin(now * 0.015) * 0.25);
         } else {
-          vCh.g.position.z = baseZ_V + vSide * (slipRatio * 0.68);
-          vCh.g.position.y = 3.02 - slipRatio * 0.72;
-          vCh.g.rotation.x = vSide * (slipRatio * 0.85);
+          // Скольжение строго по крыше до края (z = 2.95 или 0.65) без провала вниз
+          const slideZ = baseZ_V + vSide * (slipRatio * 0.67);
+          const overEdge = Math.max(0, (slipRatio - 0.75) / 0.25); // Опускается только в последние 25% у самого края
+          vCh.g.position.z = slideZ;
+          vCh.g.position.y = roofY - overEdge * 0.45;
+          vCh.g.rotation.x = vSide * (overEdge * 0.55);
         }
       } else {
-        // 3. Плавная анимация спасения: подходит -> берёт за руку -> вытягивает
+        // 3. Плавная анимация спасения: подходит -> берёт за руку -> вытягивает на крышу
         rescueAnim += dt * 1.1;
         const p = Math.min(1, rescueAnim);
-        const edgeZ = vSide > 0 ? 2.98 : 0.62;
-        const helpZ = vSide > 0 ? 2.48 : 1.12;
+        const edgeZ = vSide > 0 ? 3.08 : 0.52;
+        const helpZ = vSide > 0 ? 2.55 : 1.05;
 
         if(p < 0.35){
           const k = p / 0.35;
-          hCh.g.position.set(THREE.MathUtils.lerp(hCh.g.position.x, vCh.g.position.x, k), 3.02, THREE.MathUtils.lerp(baseZ_H, helpZ, k));
-          hCh.g.rotation.set(vSide * 0.55 * k, 0, 0);
+          hCh.g.position.set(THREE.MathUtils.lerp(hCh.g.position.x, vCh.g.position.x, k), roofY, THREE.MathUtils.lerp(baseZ_H, helpZ, k));
+          hCh.g.rotation.set(vSide * 0.5 * k, 0, 0);
           hCh.armL.rotation.set(-vSide * 1.4 * k, 0, 0.4);
           hCh.armR.rotation.set(-vSide * 1.4 * k, 0, 0.4);
 
-          vCh.g.position.set(vCh.g.position.x, 2.08, edgeZ);
+          vCh.g.position.set(vCh.g.position.x, 2.05, edgeZ);
           vCh.armL.rotation.set(0, 0, 2.95);
           vCh.armR.rotation.set(0, 0, 2.95);
         } else {
           const k = (p - 0.35) / 0.65;
           const smooth = k * k * (3 - 2 * k);
 
-          hCh.g.position.set(vCh.g.position.x, 3.02, THREE.MathUtils.lerp(helpZ, baseZ_H, smooth));
-          hCh.g.rotation.set(vSide * 0.55 * (1 - smooth), 0, -0.25 * Math.sin(k * Math.PI));
+          hCh.g.position.set(vCh.g.position.x, roofY, THREE.MathUtils.lerp(helpZ, baseZ_H, smooth));
+          hCh.g.rotation.set(vSide * 0.5 * (1 - smooth), 0, -0.25 * Math.sin(k * Math.PI));
           hCh.armL.rotation.set(-vSide * 1.4 * (1 - smooth), 0, 0.5);
           hCh.armR.rotation.set(-vSide * 1.4 * (1 - smooth), 0, 0.5);
 
-          vCh.g.position.set(vCh.g.position.x, THREE.MathUtils.lerp(2.08, 3.02, smooth), THREE.MathUtils.lerp(edgeZ, baseZ_V, smooth));
-          vCh.g.rotation.set(vSide * 0.35 * (1 - smooth), 0, 0);
+          vCh.g.position.set(vCh.g.position.x, THREE.MathUtils.lerp(2.05, roofY, smooth), THREE.MathUtils.lerp(edgeZ, baseZ_V, smooth));
+          vCh.g.rotation.set(vSide * 0.3 * (1 - smooth), 0, 0);
           vCh.armL.rotation.set(0, 0, THREE.MathUtils.lerp(2.95, 0.4, smooth));
           vCh.armR.rotation.set(0, 0, THREE.MathUtils.lerp(2.95, 0.4, smooth));
         }
@@ -1711,7 +1721,6 @@ function loop(now){
       }
     }
 
-    // Рисуем кадр ПОСЛЕ применения всех координат!
     origRender(sc, cam);
   };
 })();
