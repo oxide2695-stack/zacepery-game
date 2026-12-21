@@ -3,23 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ЗАЦЕПЕРЫ 700 — 3D v50</title>
+<title>ЗАЦЕПЕРЫ 700 — 3D v51</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d16;color:#fff;font-family:system-ui,-apple-system,sans-serif}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;z-index:1}
 .hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
-.hud-top{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
-.hud-bot{position:absolute;bottom:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.hud-top{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.hud-pills{display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;max-width:calc(100% - 140px);scrollbar-width:none;padding-bottom:2px}
+.hud-pills::-webkit-scrollbar{display:none}
+.hud-bot{position:absolute;bottom:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap}
 .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pill{background:rgba(10,16,28,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.pill{background:rgba(10,16,28,.72);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);padding:5px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.pill.inv{background:rgba(16,185,129,.85);border-color:#6ee7b7}
 button,select,input{pointer-events:auto;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(16,24,42,.86);color:#fff;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;touch-action:manipulation}
 button:active{transform:scale(.96)}
 button.prim{background:linear-gradient(135deg,#2563eb,#1d4ed8);border-color:#60a5fa}
 button.dang{background:linear-gradient(135deg,#dc2626,#991b1b);border-color:#fca5a5}
 button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd34d}
-.alert-bar{position:absolute;top:48px;left:50%;transform:translateX(-50%);background:rgba(220,38,38,.92);border:1px solid #fecaca;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;display:none;white-space:nowrap;box-shadow:0 4px 16px rgba(220,38,38,.5)}
+.alert-bar{position:absolute;top:44px;left:50%;transform:translateX(-50%);background:rgba(220,38,38,.92);border:1px solid #fecaca;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;display:none;white-space:nowrap;box-shadow:0 4px 16px rgba(220,38,38,.5);max-width:96vw;overflow:hidden;text-overflow:ellipsis}
 #rescueBtn{display:none;animation:pulse .6s infinite alternate;font-size:14px;padding:10px 16px}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
 
@@ -42,6 +45,14 @@ button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd
 .cell .prev{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-top:8px;box-shadow:0 4px 10px rgba(0,0,0,.4)}
 .cell .nm{font-size:11px;font-weight:700;text-align:center;line-height:1.1}
 .cell .st{font-size:10px;color:#cbd5e1;font-weight:600}
+
+@media (max-width:640px){
+  .hud-pills{max-width:calc(100% - 96px)}
+  button{padding:7px 9px;font-size:12px}
+  .hud-bot{flex-direction:column;align-items:stretch}
+  .hud-bot .row{justify-content:center}
+  #gasRange{width:110px}
+}
 </style>
 </head>
 <body>
@@ -49,7 +60,7 @@ button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd
 
 <div class="hud" id="hud">
   <div class="hud-top">
-    <div class="row">
+    <div class="hud-pills" id="hudPills">
       <span class="pill" id="fpsPill">60 FPS</span>
       <span class="pill" id="spdPill">0 км/ч</span>
       <span class="pill" id="viewsPill">0 👁</span>
@@ -57,10 +68,10 @@ button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd
       <span class="pill" id="timePill">12:00</span>
       <span class="pill" id="riskPill">Срыв: 0%</span>
       <span class="pill" id="caughtPill">Пойман: 0%</span>
+      <span class="pill inv" id="invPill" style="display:none">🛡 Неуязв.</span>
     </div>
-    <div class="row">
+    <div class="row" style="flex-shrink:0">
       <button id="camBtn">📹 Обзор 3D</button>
-      <button id="centerCamBtn">🎯 Центр</button>
       <button id="lobbyBtn">Лобби</button>
     </div>
   </div>
@@ -75,6 +86,7 @@ button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd
       <button id="poseBtn">Поза: Лёжа</button>
       <button id="nextCarBtn">🏃 Вагон</button>
       <button class="warn" id="kickBtn">👊 Отбить</button>
+      <button id="centerCamBtn">🎯 Центр</button>
     </div>
   </div>
 </div>
@@ -92,7 +104,7 @@ button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd
 
 <div class="modal" id="lobbyModal">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-    <h2 id="gameTitle" style="margin:0;font-size:20px;cursor:pointer">ЗАЦЕПЕРЫ 700 — 3D v50</h2>
+    <h2 id="gameTitle" style="margin:0;font-size:20px;cursor:pointer">ЗАЦЕПЕРЫ 700 — 3D v51</h2>
     <span class="pill" id="lobbyViewsPill">0 👁</span>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px">
@@ -108,6 +120,7 @@ button.warn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fcd
       <option value="forest">Локация: Лесной перегон</option>
       <option value="snow">Локация: Зимний перевал</option>
     </select>
+    <button id="soundBtn">🔊 Звук: Вкл</button>
   </div>
   <div class="pill" id="questPill" style="margin-top:10px;border-radius:12px">
     Квест: 20 сек на 500+ км/ч стоя → Легендарный скин «Огненный»
@@ -187,7 +200,8 @@ function loadSave(){
     eq: {vens:'stealth',op:'rep',guard:'patrol',acc:'pack'},
     diff: 'normal',
     loc: 'forest',
-    questDone: false
+    questDone: false,
+    soundOn: true
   };
   try{
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
@@ -200,6 +214,54 @@ function loadSave(){
 }
 const saveData = loadSave();
 function persist(){localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));}
+
+const AudioFX = {
+  ctx: null,
+  master: null,
+  init(){
+    if(this.ctx) return;
+    try{
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.35;
+      this.master.connect(this.ctx.destination);
+    }catch(e){ this.ctx = null; }
+  },
+  resume(){ if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  enabled(){ return saveData.soundOn && this.ctx; },
+  tone(freq, dur, type='sine', vol=0.5, slideTo=null){
+    if(!this.enabled()) return;
+    const t0 = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  },
+  noise(dur, vol=0.3, filterFreq=800){
+    if(!this.enabled()) return;
+    const t0 = this.ctx.currentTime;
+    const bufSize = this.ctx.sampleRate * dur;
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<bufSize;i++) data[i] = Math.random()*2 - 1;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = filterFreq;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(filt); filt.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  horn(){ this.tone(180, 0.5, 'sawtooth', 0.4); this.tone(240, 0.5, 'sawtooth', 0.3); },
+  siren(){ this.tone(700, 0.6, 'square', 0.25, 1100); },
+  hit(){ this.noise(0.15, 0.5, 400); this.tone(90, 0.18, 'square', 0.4, 40); },
+  rescue(){ this.tone(520, 0.15, 'sine', 0.4); setTimeout(()=>this.tone(780, 0.2, 'sine', 0.4), 130); },
+  quest(){ this.tone(660, 0.15, 'triangle', 0.4); setTimeout(()=>this.tone(880, 0.2, 'triangle', 0.4), 150); setTimeout(()=>this.tone(1100, 0.3, 'triangle', 0.4), 300); }
+};
 
 const game = {
   active: false,
@@ -219,13 +281,14 @@ const game = {
   grabTimer: 0,
   grabTarget: '',
   scroll: 0,
-  oppX: 60
+  oppX: 60,
+  invuln: 0
 };
 
 const camCtrl = {yaw: 0.52, pitch: 0.44, dist: 11.5, vyaw: 0, vpitch: 0};
 
 const $ = id => document.getElementById(id);
-let shopMode = 'shop', shopCat = 'vens', titleClicks = 0;
+let shopMode = 'shop', shopCat = 'vens', titleClicks = 0, titleClickTimer = null;
 
 function showModal(id){
   ['disclaimerModal','lobbyModal','shopModal','promoModal','goModal'].forEach(m => $(m).classList.toggle('open', m === id));
@@ -243,6 +306,7 @@ function updateHUD(){
   $('caughtPill').textContent = `Пойман: ${Math.round(game.caught)}%`;
   $('poseBtn').textContent = `Поза: ${POSES[game.pose]}`;
   $('camBtn').textContent = CAM_MODES[game.camMode];
+  $('invPill').style.display = game.invuln > 0 ? 'inline-block' : 'none';
   $('questPill').textContent = saveData.questDone
     ? '✅ Квест выполнен: Легендарный скин «Огненный» открыт!'
     : `Квест: ${Math.floor(game.questSec)}/20 сек на 500+ км/ч стоя → Легендарный скин «Огненный»`;
@@ -273,8 +337,12 @@ function renderShop(){
       if(owned){
         saveData.eq[shopCat] = it.id; persist(); renderShop(); applyColors();
       }else if(!it.secret && !it.quest && saveData.views >= it.price){
-        saveData.views -= it.price; saveData.owned[shopCat].push(it.id); saveData.eq[shopCat] = it.id;
+        saveData.views -= it.price;
+        if(saveData.views < 0) saveData.views = 0;
+        saveData.owned[shopCat].push(it.id);
+        saveData.eq[shopCat] = it.id;
         persist(); renderShop(); updateHUD(); applyColors();
+        AudioFX.tone(700, 0.12, 'triangle', 0.3);
       }
     };
     grid.appendChild(el);
@@ -284,6 +352,7 @@ function renderShop(){
 function triggerGameOver(reason){
   game.active = false;
   game.speed = 0;
+  game.invuln = 0;
   $('rescueBtn').style.display = 'none';
   $('alertBar').style.display = 'none';
   $('goReason').textContent = reason;
@@ -300,14 +369,17 @@ function startGame(){
   game.raidActive = false;
   game.raidCooldown = 9;
   game.grabTimer = 0;
+  game.grabTarget = '';
+  game.invuln = 0;
+  game.questSec = 0;
   resetGuards();
   applyEnv();
   applyColors();
   showModal(null);
   updateHUD();
+  AudioFX.init(); AudioFX.resume(); AudioFX.horn();
 }
 
-// --- THREE.JS 3D SCENE ---
 const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -332,7 +404,6 @@ ground.rotation.x = -Math.PI/2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Насыпь и 2 пути рельс
 const ballast = new THREE.Mesh(new THREE.BoxGeometry(260, 0.3, 8.2), new THREE.MeshLambertMaterial({color:0x475569}));
 ballast.position.y = 0.15;
 scene.add(ballast);
@@ -356,7 +427,6 @@ for(let i=-45;i<45;i++){
   });
 }
 
-// Состав (5 вагонов, без лишнего проволочного кубика)
 const trainGroup = new THREE.Group();
 trainGroup.position.z = 1.8;
 scene.add(trainGroup);
@@ -373,441 +443,4 @@ for(let c=0;c<5;c++){
   const skirt = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.45, 2.1), new THREE.MeshLambertMaterial({color:0x334155}));
   skirt.position.y = 0.65;
   wg.add(skirt);
-  for(let r=-3.6;r<=3.6;r+=1.2){
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 2.1), new THREE.MeshLambertMaterial({color:0x94a3b8}));
-    rib.position.set(r, 2.94, 0);
-    wg.add(rib);
-  }
-  for(let w=-3;w<=3;w+=1.5){
-    const win = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 2.36), new THREE.MeshLambertMaterial({color:0x0f172a}));
-    win.position.set(w, 2.1, 0);
-    wg.add(win);
-  }
-  // Наружная боковая лестница для видимого подъёма охраны
-  const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.55, 0.14), new THREE.MeshLambertMaterial({color:0x94a3b8}));
-  ladder.position.set(-2.2, 1.65, 1.24);
-  wg.add(ladder);
-  trainGroup.add(wg);
-}
-
-// Встречный длинный поезд на 2-м пути
-const oppTrain = new THREE.Group();
-oppTrain.position.set(60, 0, -1.8);
-for(let c=0;c<6;c++){
-  const ow = new THREE.Mesh(new THREE.BoxGeometry(9.2, 2.3, 2.3), new THREE.MeshLambertMaterial({color:0x475569}));
-  ow.position.set(c*9.6, 1.75, 0);
-  oppTrain.add(ow);
-}
-scene.add(oppTrain);
-
-// Деревья
-const trees = [];
-for(let i=0;i<85;i++){
-  const tg = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.4, 6), new THREE.MeshLambertMaterial({color:0x5c4033}));
-  trunk.position.y = 0.7;
-  tg.add(trunk);
-  const crownMat = new THREE.MeshLambertMaterial({color:0x166534});
-  for(let j=0;j<3;j++){
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.3 - j*0.28, 2.0, 7), crownMat);
-    cone.position.y = 2.0 + j*1.1;
-    cone.castShadow = true;
-    tg.add(cone);
-  }
-  const side = i%2===0 ? 1 : -1;
-  tg.position.set((Math.random()-0.5)*150, 0, side * (6.5 + Math.random()*28));
-  scene.add(tg);
-  trees.push({g:tg, crownMat});
-}
-
-function makeChar(colorHex, withCam){
-  const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({color:colorHex});
-  const skin = new THREE.MeshLambertMaterial({color:0xfdba74});
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.62, 0.26), mat);
-  torso.position.y = 0.85; torso.castShadow = true;
-  g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), mat);
-  head.position.y = 1.34;
-  g.add(head);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.22), skin);
-  visor.position.set(0.15, 1.34, 0);
-  g.add(visor);
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.16), mat);
-  legL.position.set(0, 0.28, 0.12);
-  const legR = legL.clone(); legR.position.z = -0.12;
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), mat);
-  armL.position.set(0.12, 0.86, 0.28);
-  const armR = armL.clone(); armR.position.z = -0.28;
-  g.add(legL, legR, armL, armR);
-  if(withCam){
-    const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.16), new THREE.MeshLambertMaterial({color:0x0f172a}));
-    camBox.position.set(0.32, 1.05, 0.28);
-    const rec = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({color:0xef4444}));
-    rec.position.set(0.44, 1.09, 0.28);
-    g.add(camBox, rec);
-  }
-  return {g, mat, legL, legR, armL, armR};
-}
-
-const vens = makeChar(0x1e293b, false);
-const oper = makeChar(0x334155, true);
-scene.add(vens.g, oper.g);
-
-// 3D-вертолёт
-const heli = new THREE.Group();
-const hBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 1.0), new THREE.MeshLambertMaterial({color:0x1e293b}));
-const hTail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 0.3), new THREE.MeshLambertMaterial({color:0x334155}));
-hTail.position.set(-2.1, 0.15, 0);
-const rotor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.06, 0.22), new THREE.MeshLambertMaterial({color:0x94a3b8}));
-rotor.position.y = 0.55;
-const spotBeam = new THREE.Mesh(new THREE.ConeGeometry(2.4, 10, 14, 1, true), new THREE.MeshBasicMaterial({color:0xfef08a,transparent:true,opacity:0.18,side:THREE.DoubleSide}));
-spotBeam.position.set(0.4, -5.0, 0);
-heli.add(hBody, hTail, rotor, spotBeam);
-heli.position.set(-2, 10.5, 4.5);
-scene.add(heli);
-
-// Охранники (видимый подъём строго снаружи по боковой лестнице)
-const guards = [];
-for(let i=0;i<3;i++){
-  const c = makeChar(0x1d4ed8, false);
-  const flash = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 10, 1, true), new THREE.MeshBasicMaterial({color:0xfef08a,transparent:true,opacity:0.25}));
-  flash.rotation.z = -Math.PI/2;
-  flash.position.set(1.2, 0.9, 0.28);
-  c.g.add(flash);
-  scene.add(c.g);
-  guards.push({c, flash, active:false, stage:'ground', climb:0, x:0, z:3.25, target:'oper'});
-}
-
-function resetGuards(){
-  guards.forEach((gd, idx) => {
-    gd.active = false;
-    gd.stage = 'ground';
-    gd.climb = 0;
-    gd.g.visible = false;
-  });
-}
-
-function applyColors(){
-  const vc = (ITEMS.vens.find(x => x.id === saveData.eq.vens) || {}).col || '#1e293b';
-  const oc = (ITEMS.op.find(x => x.id === saveData.eq.op) || {}).col || '#334155';
-  const gc = (ITEMS.guard.find(x => x.id === saveData.eq.guard) || {}).col || '#1d4ed8';
-  vens.mat.color.set(vc);
-  oper.mat.color.set(oc);
-  guards.forEach(gd => gd.c.mat.color.set(gc));
-}
-
-function applyEnv(){
-  const snow = saveData.loc === 'snow';
-  groundMat.color.set(snow ? 0xe2e8f0 : 0x15803d);
-  trees.forEach(t => t.crownMat.color.set(snow ? 0xf8fafc : 0x166534));
-}
-
-// Плавное управление камерой пальцем и щипком
-let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
-canvas.addEventListener('touchstart', e => {
-  if(e.touches.length === 1){
-    dragging = true;
-    lastX = e.touches[0].clientX;
-    lastY = e.touches[0].clientY;
-    camCtrl.vyaw = 0; camCtrl.vpitch = 0;
-  }else if(e.touches.length === 2){
-    dragging = false;
-    pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-  }
-}, {passive:true});
-
-canvas.addEventListener('touchmove', e => {
-  if(game.camMode !== 0) return;
-  if(e.touches.length === 1 && dragging){
-    const dx = e.touches[0].clientX - lastX;
-    const dy = e.touches[0].clientY - lastY;
-    lastX = e.touches[0].clientX;
-    lastY = e.touches[0].clientY;
-    camCtrl.vyaw = -dx * 0.0085;
-    camCtrl.vpitch = dy * 0.0065;
-    camCtrl.yaw += camCtrl.vyaw;
-    camCtrl.pitch = Math.max(0.14, Math.min(1.25, camCtrl.pitch + camCtrl.vpitch));
-  }else if(e.touches.length === 2){
-    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    if(pinchDist > 0){
-      camCtrl.dist = Math.max(5.5, Math.min(22, camCtrl.dist - (d - pinchDist) * 0.03));
-    }
-    pinchDist = d;
-  }
-}, {passive:true});
-
-canvas.addEventListener('touchend', () => { dragging = false; pinchDist = 0; }, {passive:true});
-canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-addEventListener('mousemove', e => {
-  if(!dragging || game.camMode !== 0) return;
-  camCtrl.yaw -= (e.clientX - lastX) * 0.007;
-  camCtrl.pitch = Math.max(0.14, Math.min(1.25, camCtrl.pitch + (e.clientY - lastY) * 0.005));
-  lastX = e.clientX; lastY = e.clientY;
-});
-addEventListener('mouseup', () => dragging = false);
-
-// Кнопки интерфейса
-$('acceptDiscBtn').onclick = () => showModal('lobbyModal');
-$('playBtn').onclick = startGame;
-$('retryBtn').onclick = startGame;
-$('goLobbyBtn').onclick = () => showModal('lobbyModal');
-$('lobbyBtn').onclick = () => { game.active = false; showModal('lobbyModal'); updateHUD(); };
-$('shopBtn').onclick = () => { shopMode = 'shop'; renderShop(); showModal('shopModal'); };
-$('invBtn').onclick = () => { shopMode = 'inv'; renderShop(); showModal('shopModal'); };
-$('closeShopBtn').onclick = () => showModal('lobbyModal');
-$('diffSelect').onchange = e => { saveData.diff = e.target.value; persist(); };
-$('locSelect').onchange = e => { saveData.loc = e.target.value; persist(); applyEnv(); };
-$('gameTitle').onclick = () => {
-  titleClicks++;
-  if(titleClicks >= 3){ titleClicks = 0; showModal('promoModal'); }
-};
-$('closePromoBtn').onclick = () => showModal('lobbyModal');
-$('applyPromoBtn').onclick = () => {
-  const c = ($('promoInput').value || '').trim().toUpperCase();
-  if(c === '#CREATE'){
-    if(!saveData.owned.vens.includes('freez')) saveData.owned.vens.push('freez');
-    if(!saveData.owned.acc.includes('sniper')) saveData.owned.acc.push('sniper');
-    saveData.eq.vens = 'freez'; saveData.eq.acc = 'sniper';
-    $('promoStatus').textContent = 'Активирован FREEZ + Ледник!';
-  }else if(c === '#OXIDE700'){
-    if(!saveData.owned.vens.includes('oxide')) saveData.owned.vens.push('oxide');
-    if(!saveData.owned.op.includes('oxide_op')) saveData.owned.op.push('oxide_op');
-    saveData.eq.vens = 'oxide'; saveData.eq.op = 'oxide_op';
-    $('promoStatus').textContent = 'Активирован мифический OXIDE ⚡!';
-  }else if(c === '#ADMIN700'){
-    Object.keys(ITEMS).forEach(k => saveData.owned[k] = ITEMS[k].map(x => x.id));
-    saveData.views += 50000; saveData.questDone = true;
-    $('promoStatus').textContent = 'Админ-код: всё открыто +50 000 👁!';
-  }else{
-    $('promoStatus').textContent = 'Неверный промокод';
-    return;
-  }
-  persist(); updateHUD(); applyColors();
-};
-
-$('gasRange').oninput = e => {
-  if(!game.raidActive) game.targetSpeed = Number(e.target.value);
-};
-$('stopBtn').onclick = () => { game.targetSpeed = 0; $('gasRange').value = 0; };
-$('poseBtn').onclick = () => { game.pose = (game.pose + 1) % POSES.length; updateHUD(); };
-$('nextCarBtn').onclick = () => { game.car = (game.car % 5) + 1; updateHUD(); };
-$('camBtn').onclick = () => { game.camMode = (game.camMode + 1) % CAM_MODES.length; updateHUD(); };
-$('centerCamBtn').onclick = () => { camCtrl.yaw = 0.52; camCtrl.pitch = 0.44; camCtrl.dist = 11.5; };
-$('rescueBtn').onclick = () => {
-  game.rescueTime = 0;
-  game.risk = 40;
-  saveData.views += 150;
-  persist();
-  $('rescueBtn').style.display = 'none';
-};
-$('kickBtn').onclick = () => {
-  if(POSES[game.pose] !== 'Стоя') return;
-  game.kickTimer = 0.45;
-  game.grabTimer = 0;
-  game.caught = Math.max(0, game.caught - 40);
-  guards.forEach(gd => {
-    if(gd.active && gd.stage === 'roof'){
-      gd.active = false; gd.c.g.visible = false;
-    }
-  });
-  if(guards.every(g => !g.active)){
-    game.raidActive = false;
-    game.raidCooldown = 14;
-    $('alertBar').style.display = 'none';
-  }
-};
-
-addEventListener('resize', () => {
-  camera.aspect = innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-let lastT = performance.now(), fpsAcc = 0, fpsFrames = 0;
-function loop(now){
-  const dt = Math.min((now - lastT)/1000, 0.05);
-  lastT = now;
-  fpsAcc += dt; fpsFrames++;
-  if(fpsAcc >= 0.5){
-    $('fpsPill').textContent = Math.round(fpsFrames / fpsAcc) + ' FPS';
-    fpsAcc = 0; fpsFrames = 0;
-  }
-
-  game.daySec = (game.daySec + dt * 45) % 86400;
-  const hr = (game.daySec / 3600) % 24;
-  const night = hr < 6 || hr >= 20;
-  const skyCol = night ? 0x060913 : (saveData.loc === 'snow' ? 0x93c5fd : 0x60a5fa);
-  scene.background.setHex(skyCol);
-  scene.fog.color.setHex(skyCol);
-  sunLight.intensity = night ? 0.18 : 0.95;
-  ambLight.intensity = night ? 0.32 : 0.68;
-
-  heli.visible = saveData.diff !== 'easy';
-  spotBeam.visible = night;
-  rotor.rotation.y += dt * 28;
-  heli.position.y = 10.2 + Math.sin(now * 0.003) * 0.35;
-
-  const carOffsetX = (3 - game.car) * 9.6;
-
-  if(game.active){
-    if(game.raidActive) game.targetSpeed = 0;
-    game.speed += (game.targetSpeed - game.speed) * Math.min(1, dt * 2.8);
-    const vWorld = game.speed * 0.085;
-    game.scroll += vWorld * dt;
-
-    ties.forEach(t => {
-      t.position.x -= vWorld * dt;
-      if(t.position.x < -72) t.position.x += 144;
-    });
-    trees.forEach(t => {
-      t.g.position.x -= vWorld * dt;
-      if(t.g.position.x < -75) t.g.position.x += 150;
-    });
-    oppTrain.position.x -= (vWorld + 14) * dt;
-    if(oppTrain.position.x < -90) oppTrain.position.x = 75;
-
-    const mult = saveData.diff === 'hard' ? 2 : saveData.diff === 'normal' ? 1.5 : 1;
-    saveData.views += (game.speed / 130) * dt * 7 * mult;
-
-    if(game.speed >= 500 && POSES[game.pose] === 'Стоя'){
-      game.questSec += dt;
-      if(game.questSec >= 20 && !saveData.questDone){
-        saveData.questDone = true;
-        if(!saveData.owned.vens.includes('fire')) saveData.owned.vens.push('fire');
-        saveData.eq.vens = 'fire'; persist(); applyColors();
-      }
-    }
-
-    const poseRisk = [0.15, 0.55, 1.25, 2.3][game.pose];
-    const ice = saveData.loc === 'snow' ? 1.3 : 1;
-    if(game.rescueTime > 0){
-      game.rescueTime -= dt;
-      $('rescueBtn').style.display = 'inline-block';
-      if(game.rescueTime <= 0) triggerGameOver('Не успели вытащить напарника с края крыши!');
-    }else{
-      $('rescueBtn').style.display = 'none';
-      if(game.speed > 280) game.risk = Math.min(100, game.risk + dt * poseRisk * ice * (game.speed / 260));
-      else game.risk = Math.max(0, game.risk - dt * 9);
-      if(game.risk >= 100) game.rescueTime = 2.6;
-    }
-
-    if(!game.raidActive){
-      game.raidCooldown -= dt;
-      if(game.raidCooldown <= 0 && game.speed < 260){
-        game.raidActive = true;
-        $('alertBar').textContent = '⚠️ ОХРАНА ОСТАНАВЛИВАЕТ СОСТАВ!';
-        $('alertBar').style.display = 'block';
-        const cnt = saveData.diff === 'easy' ? 1 : saveData.diff === 'normal' ? 2 : 3;
-        for(let i=0;i<cnt;i++){
-          guards[i].active = true;
-          guards[i].stage = 'ground';
-          guards[i].climb = 0;
-          guards[i].x = carOffsetX - 2.2 + (i===2 ? 4.4 : 0);
-          guards[i].z = 3.25;
-          guards[i].c.g.visible = true;
-        }
-      }
-    }
-
-    // Логика охраны: подъём строго снаружи по боковой лестнице после остановки -> выбор ближайшего -> таскание и таймер
-    let grabbingNow = false;
-    guards.forEach(gd => {
-      gd.flash.visible = night;
-      if(!gd.active) return;
-      if(gd.stage === 'ground'){
-        gd.c.g.position.set(gd.x, 0.3, gd.z);
-        if(game.speed <= 2){
-          gd.stage = 'ladder';
-          gd.climb = 0;
-        }
-      }else if(gd.stage === 'ladder'){
-        gd.climb += dt * 1.4;
-        const t = Math.min(1, gd.climb);
-        // Снаружи вагона по ступенькам (z=3.18 -> заход на крышу z=2.55)
-        gd.c.g.position.set(gd.x, 0.3 + t * 2.62, 3.18 - Math.max(0, t - 0.78) * 2.8);
-        gd.c.armL.rotation.x = Math.sin(now*0.015)*0.8;
-        gd.c.armR.rotation.x = -Math.sin(now*0.015)*0.8;
-        if(t >= 1){
-          gd.stage = 'roof';
-          gd.z = 2.4;
-        }
-      }else if(gd.stage === 'roof'){
-        const vx = carOffsetX + 1.1, ox = carOffsetX - 0.4;
-        const dV = Math.abs(gd.x - vx), dO = Math.abs(gd.x - ox);
-        const tx = dO <= dV ? ox : vx;
-        gd.target = dO <= dV ? 'Оператора' : 'Венсуса';
-        const dir = Math.sign(tx - gd.x);
-        if(Math.abs(tx - gd.x) > 0.45){
-          gd.x += dir * dt * 1.65;
-          gd.c.g.position.set(gd.x, 2.92, 1.8);
-          gd.c.g.rotation.y = dir > 0 ? 0 : Math.PI;
-        }else{
-          grabbingNow = true;
-          gd.c.g.position.set(gd.x, 2.92, 1.8);
-          gd.c.armL.rotation.x = -1.2;
-          gd.c.armR.rotation.x = -1.2;
-        }
-      }
-    });
-
-    if(grabbingNow){
-      if(game.grabTimer <= 0) game.grabTimer = 4.0;
-      game.grabTimer -= dt;
-      game.caught = Math.min(100, (1 - game.grabTimer / 4.0) * 100);
-      $('alertBar').textContent = `🚨 СХВАТИЛИ ${game.grabTarget.toUpperCase()}! Отбейте за ${Math.max(0,game.grabTimer).toFixed(1)}с!`;
-      $('alertBar').style.display = 'block';
-      if(game.grabTimer <= 0) triggerGameOver(`Охрана утащила ${game.grabTarget} с крыши!`);
-    }else if(game.raidActive && game.speed <= 2){
-      game.caught = Math.min(100, game.caught + dt * 5);
-    }
-
-    if(game.kickTimer > 0) game.kickTimer = Math.max(0, game.kickTimer - dt);
-  }
-
-  // Позиционирование дуэта на крыше (y = 2.92)
-  const poseY = [2.98, 2.94, 2.92, 2.92][game.pose];
-  const poseRot = [Math.PI/2, 0.95, 0.25, 0][game.pose];
-  vens.g.position.set(carOffsetX + 1.1, poseY, 1.8);
-  vens.g.rotation.z = -poseRot;
-  vens.legR.rotation.z = game.kickTimer > 0 ? 1.45 : 0;
-
-  oper.g.position.set(carOffsetX - 0.4, poseY, 1.8);
-  oper.g.rotation.z = -poseRot * 0.85;
-
-  // Инерция вращения свободной 3D-камеры
-  if(!dragging){
-    camCtrl.yaw += camCtrl.vyaw;
-    camCtrl.pitch = Math.max(0.14, Math.min(1.25, camCtrl.pitch + camCtrl.vpitch));
-    camCtrl.vyaw *= 0.9;
-    camCtrl.vpitch *= 0.9;
-  }
-
-  const focusX = carOffsetX + 0.35;
-  if(game.camMode === 0){
-    const cx = focusX + Math.sin(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist;
-    const cy = 3.2 + Math.sin(camCtrl.pitch) * camCtrl.dist;
-    const cz = 1.8 + Math.cos(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist;
-    camera.position.set(cx, cy, cz);
-    camera.lookAt(focusX, 3.2, 1.8);
-  }else if(game.camMode === 1){
-    camera.position.set(carOffsetX - 0.15, 4.15, 2.15);
-    camera.lookAt(carOffsetX + 1.25, 3.75, 1.8);
-  }else{
-    const eyeH = [3.22, 3.55, 3.85, 4.25][game.pose];
-    camera.position.set(carOffsetX + 1.35, eyeH, 1.8);
-    camera.lookAt(carOffsetX + 16, eyeH - 0.3, 1.8);
-  }
-
-  if(game.active) updateHUD();
-  renderer.render(scene, camera);
-  requestAnimationFrame(loop);
-}
-
-applyEnv();
-applyColors();
-updateHUD();
-requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+  for(let r=-3.6;r<=3.6;r+=1.2)
