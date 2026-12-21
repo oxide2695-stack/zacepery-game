@@ -389,7 +389,6 @@ rnd.render = function(sc, cm){
   }, 150);
 })();
 (function upgradeFallGameOver(){
-  // 1. Окно проигрыша при падении с поезда
   const overScr = document.createElement('div');
   overScr.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(9,13,22,0.92);backdrop-filter:blur(6px);z-index:60;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center';
   overScr.innerHTML = `
@@ -411,53 +410,49 @@ rnd.render = function(sc, cm){
     document.getElementById('exitBtn')?.click();
   };
 
-  // 2. Отслеживаем время висения на краю (3.5 сек на спасение)
-  let hangTimer = 0, falling = false, fallY = 2.1, lastT = performance.now();
+  let hangTimer = 0, falling = false, fallY = 2.1, fallenWho = 'Венсус', lastT = performance.now();
   const helpBtn = document.getElementById('helpBtn');
 
-  const prevRnd = rnd.render.bind(rnd);
-  rnd.render = function(sc, cm){
+  setInterval(() => {
     const now = performance.now();
-    const dt = Math.min(0.05, (now - lastT) / 1000);
+    const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
 
-    if(g.play && !g.free && g.intro <= 0){
-      if(falling){
-        // Анимация падения персонажа вниз за пределы поезда
-        const vC = g.victim === 'oper' ? oper : vens;
-        fallY -= dt * 9.5;
-        vC.g.position.y = fallY;
-        vC.g.rotation.z += dt * 6;
-        if(fallY <= -1.2){
-          falling = false;
-          g.play = false;
-          document.getElementById('hud').style.display = 'none';
-          const who = g.victim === 'oper' ? 'Оператор' : 'Венсус';
-          document.getElementById('overDesc').textContent = `${who} сорвался на скорости ${Math.round(g.spd)} км/ч! Вы продержались ${Math.floor(ls.tm)} сек.`;
-          overScr.style.display = 'flex';
-        }
-      } else if(g.risk >= 98 && g.rescue === 0 && g.victim){
-        hangTimer += dt;
-        const left = Math.max(0, 3.5 - hangTimer).toFixed(1);
-        if(helpBtn) helpBtn.textContent = `🤝 ПОМОЧЬ! (${left}с)`;
+    if(!g.play || g.free || g.intro > 0){
+      hangTimer = 0; falling = false;
+      return;
+    }
 
-        if(hangTimer >= 3.5){
-          // Время вышло — персонаж срывается вниз!
-          hangTimer = 0;
-          falling = true;
-          fallY = 2.1;
-          if(helpBtn) helpBtn.style.display = 'none';
-        }
-      } else {
+    if(falling){
+      const vC = fallenWho === 'Оператор' ? oper : vens;
+      fallY -= dt * 8.0;
+      vC.g.position.y = fallY;
+      vC.g.rotation.z += dt * 5;
+      if(fallY <= -0.8){
+        falling = false;
+        g.play = false;
+        document.getElementById('hud').style.display = 'none';
+        document.getElementById('overDesc').textContent = `${fallenWho} сорвался на скорости ${Math.round(g.spd)} км/ч! Вы продержались ${Math.floor(ls.tm)} сек.`;
+        overScr.style.display = 'flex';
+      }
+      return;
+    }
+
+    if(g.risk >= 95 && g.rescue === 0){
+      hangTimer += dt;
+      const left = Math.max(0, 3.5 - hangTimer).toFixed(1);
+      if(helpBtn) helpBtn.textContent = `🤝 ПОМОЧЬ! (${left}с)`;
+
+      if(hangTimer >= 3.5){
+        fallenWho = g.victim === 'oper' ? 'Оператор' : 'Венсус';
         hangTimer = 0;
-        if(helpBtn && g.risk < 98) helpBtn.textContent = '🤝 ПОМОЧЬ!';
+        falling = true;
+        fallY = 2.1;
+        if(helpBtn) helpBtn.style.display = 'none';
       }
     } else {
       hangTimer = 0;
-      falling = false;
+      if(helpBtn && g.risk < 95) helpBtn.textContent = '🤝 ПОМОЧЬ!';
     }
-
-    prevRnd(sc, cm);
-  };
+  }, 50);
 })();
-
