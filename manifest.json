@@ -1,22 +1,17 @@
 {
-  "name": "Зацеперы 700 км/ч: Венсус и Оператор",
+  "name": "ЗАЦЕПЕРЫ 700 — 3D",
   "short_name": "Зацеперы 700",
-  "description": "Экстремальная аркада 120 FPS на крыше скоростного поезда с Венсусом и Оператором.",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/zacepery-game/",
+  "scope": "/zacepery-game/",
   "display": "fullscreen",
-  "orientation": "any",
-  "background_color": "#0a0a0f",
-  "theme_color": "#0a0a0f",
-  "categories": [
-    "games",
-    "action"
-  ],
+  "orientation": "landscape",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "./icon.png",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%230284c7'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='320'%3E🚆%3C/text%3E%3C/svg%3E",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
