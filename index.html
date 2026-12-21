@@ -1724,20 +1724,28 @@ function loop(now){
     origRender(sc, cam);
   };
 })();
-(function upgradeIntroClean(){
-  let introTimer = 0;
-  let lastT = performance.now();
+(function upgradeIntroSafe(){
+  const accBtn = document.getElementById('acceptDiscBtn');
+  if(accBtn){
+    accBtn.onclick = () => {
+      document.getElementById('disclaimerModal')?.classList.remove('open');
+      document.getElementById('lobbyModal')?.classList.add('open');
+    };
+  }
 
-  const hud = document.getElementById('hud');
-  const titleTag = document.createElement('div');
-  titleTag.style.cssText = 'display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.88);color:#38bdf8;border:1px solid #38bdf8;padding:8px 18px;border-radius:12px;font-weight:800;font-size:13px;z-index:50;pointer-events:none;white-space:nowrap;';
-  titleTag.textContent = '🎬 ЗАЦЕПЕРЫ ЗАЛЕЗАЮТ НА ПОЕЗД...';
-  document.body.appendChild(titleTag);
+  let _introT = 0;
+  let _lastT = performance.now();
+  const _introHud = document.getElementById('hud');
 
-  function triggerIntro(){
-    introTimer = 3.5;
-    if(hud) hud.style.display = 'none';
-    titleTag.style.display = 'block';
+  const _tag = document.createElement('div');
+  _tag.style.cssText = 'display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.88);color:#38bdf8;border:1px solid #38bdf8;padding:8px 18px;border-radius:12px;font-weight:800;font-size:13px;z-index:50;pointer-events:none;white-space:nowrap;';
+  _tag.textContent = '🎬 ЗАЦЕПЕРЫ ЗАЛЕЗАЮТ НА ПОЕЗД...';
+  document.body.appendChild(_tag);
+
+  function _runIntro(){
+    _introT = 3.5;
+    if(_introHud) _introHud.style.display = 'none';
+    _tag.style.display = 'block';
     if(typeof game !== 'undefined'){
       game.speed = 0;
       game.risk = 0;
@@ -1745,87 +1753,74 @@ function loop(now){
     }
   }
 
-  // Запускаем кат-сцену при старте заезда или выборе уровня
   ['playBtn', 'retryBtn'].forEach(id => {
-    const b = document.getElementById(id);
-    if(b) b.addEventListener('click', () => setTimeout(triggerIntro, 30));
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('click', () => setTimeout(_runIntro, 30));
   });
+
   document.addEventListener('click', e => {
-    if(e.target && e.target.id === 'sqPlay') setTimeout(triggerIntro, 30);
+    if(e.target && e.target.id === 'sqPlay') setTimeout(_runIntro, 30);
     if(e.target && (e.target.id === 'lobbyBtn' || e.target.id === 'goLobbyBtn')){
-      introTimer = 0;
-      titleTag.style.display = 'none';
+      _introT = 0;
+      _tag.style.display = 'none';
     }
   });
 
-  const origRender = renderer.render.bind(renderer);
+  const _prevR = renderer.render.bind(renderer);
   renderer.render = function(sc, cam){
     const now = performance.now();
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now;
+    const dt = Math.min(0.05, (now - _lastT) / 1000);
+    _lastT = now;
 
-    if(introTimer > 0 && typeof game !== 'undefined' && game.active){
-      introTimer = Math.max(0, introTimer - dt);
-      const p = 1 - (introTimer / 3.5); // От 0 до 1
-      const carOffsetX = (3 - game.car) * 9.6;
-      const ladderX = carOffsetX - 2.2;
-      const swing = Math.sin(now * 0.026) * 0.85;
+    if(_introT > 0 && typeof game !== 'undefined' && game.active){
+      _introT = Math.max(0, _introT - dt);
+      const p = 1 - (_introT / 3.5);
+      const cOffX = (3 - game.car) * 9.6;
+      const ladX = cOffX - 2.2;
+      const sw = Math.sin(now * 0.026) * 0.85;
 
-      // Пока залезают — поезд стоит на месте, потом начинает разгон
-      if(p < 0.8){
-        game.speed = 0;
-        game.risk = 0;
-      } else {
-        game.speed = ((p - 0.8) / 0.2) * (game.targetSpeed || 140);
-      }
+      if(p < 0.8){ game.speed = 0; game.risk = 0; }
+      else { game.speed = ((p - 0.8) / 0.2) * (game.targetSpeed || 140); }
 
       if(p < 0.4){
-        // 1. Подбегают со стороны леса к боковой лестнице вагона
         const k = p / 0.4;
-        vens.g.position.set(ladderX - 1.2 + k * 1.2, 0.3, 4.6 - k * 1.35);
-        oper.g.position.set(ladderX - 1.8 + k * 1.2, 0.3, 4.9 - k * 1.65);
+        vens.g.position.set(ladX - 1.2 + k * 1.2, 0.3, 4.6 - k * 1.35);
+        oper.g.position.set(ladX - 1.8 + k * 1.2, 0.3, 4.9 - k * 1.65);
         vens.g.rotation.set(0, 0.5, -0.15);
         oper.g.rotation.set(0, 0.5, -0.15);
       } else if(p < 0.8){
-        // 2. Карабкаются вверх по наружной лестнице на крышу
         const k = (p - 0.4) / 0.4;
-        const climbY = 0.3 + k * 2.72;
-        const stepIn = Math.max(0, (k - 0.7) / 0.3);
-        vens.g.position.set(ladderX + stepIn * 0.6, climbY, 3.25 - stepIn * 0.97);
-        oper.g.position.set(ladderX - 0.35 + stepIn * 0.4, climbY, 3.25 - stepIn * 1.93);
-        vens.g.rotation.set(0, 1.57 * (1 - stepIn), -0.35 * (1 - stepIn));
-        oper.g.rotation.set(0, 1.57 * (1 - stepIn), -0.35 * (1 - stepIn));
+        const clY = 0.3 + k * 2.72;
+        const stIn = Math.max(0, (k - 0.7) / 0.3);
+        vens.g.position.set(ladX + stIn * 0.6, clY, 3.25 - stIn * 0.97);
+        oper.g.position.set(ladX - 0.35 + stIn * 0.4, clY, 3.25 - stIn * 1.93);
+        vens.g.rotation.set(0, 1.57 * (1 - stIn), -0.35 * (1 - stIn));
+        oper.g.rotation.set(0, 1.57 * (1 - stIn), -0.35 * (1 - stIn));
       } else {
-        // 3. Занимают свои позиции на крыше, состав трогается
         const k = (p - 0.8) / 0.2;
-        vens.g.position.set(THREE.MathUtils.lerp(ladderX + 0.6, carOffsetX + 1.1, k), 3.02, 2.28);
-        oper.g.position.set(THREE.MathUtils.lerp(ladderX + 0.05, carOffsetX - 0.4, k), 3.02, 1.32);
+        vens.g.position.set(THREE.MathUtils.lerp(ladX + 0.6, cOffX + 1.1, k), 3.02, 2.28);
+        oper.g.position.set(THREE.MathUtils.lerp(ladX + 0.05, cOffX - 0.4, k), 3.02, 1.32);
         vens.g.rotation.set(0, 0, 0);
         oper.g.rotation.set(0, 0, 0);
       }
 
-      // Анимация рук и ног при беге и подъёме
       [vens, oper].forEach(ch => {
-        ch.legL.rotation.set(0, 0, swing);
-        ch.legR.rotation.set(0, 0, -swing);
-        ch.armL.rotation.set(0, 0, -swing);
-        ch.armR.rotation.set(0, 0, swing);
+        ch.legL.rotation.set(0, 0, sw); ch.legR.rotation.set(0, 0, -sw);
+        ch.armL.rotation.set(0, 0, -sw); ch.armR.rotation.set(0, 0, sw);
       });
 
-      // Кинематографичный ракурс камеры сбоку от вагона во время подъёма
       if(game.camMode === 0){
-        camera.position.set(ladderX - 4.5 + p * 2.5, 3.2 + p * 2.2, 6.8);
-        camera.lookAt(ladderX + 0.5, 2.2 + p * 1.0, 2.2);
+        camera.position.set(ladX - 4.5 + p * 2.5, 3.2 + p * 2.2, 6.8);
+        camera.lookAt(ladX + 0.5, 2.2 + p * 1.0, 2.2);
       }
 
-      // Конец кат-сцены — мгновенно возвращаем игровой интерфейс
-      if(introTimer === 0){
-        titleTag.style.display = 'none';
-        if(hud && game.active) hud.style.display = 'block';
+      if(_introT === 0){
+        _tag.style.display = 'none';
+        if(_introHud && game.active) _introHud.style.display = 'block';
       }
     }
 
-    origRender(sc, cam);
+    _prevR(sc, cam);
   };
 })();
 
