@@ -1565,7 +1565,74 @@ function loop(now){
     });
   }, 200);
 })();
-  
+  (function upgradeOncomingTrain(){
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
+  const stripeMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.85 });
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+  function styleTrainGroup(grp){
+    if(!grp || grp.userData.oncomingStyled) return;
+    grp.userData.oncomingStyled = true;
+
+    grp.children.forEach((w, idx) => {
+      if(!w.isGroup && !w.isMesh) return;
+      // Перекрашиваем основной корпус и полосу вагона
+      if(w.children && w.children.length >= 2){
+        if(w.children[0].material) w.children[0].material = bodyMat;
+        if(w.children[1].material) w.children[1].material = stripeMat;
+      } else if(w.isMesh && w.material){
+        w.material = bodyMat;
+      }
+
+      // Добавляем тёмную крышу
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.16, 2.24), roofMat);
+      roof.position.y = 2.96;
+      w.add(roof);
+
+      // Добавляем объёмные окна с рамами по обоим бортам
+      for(let x = -3.0; x <= 3.0; x += 1.5){
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.72, 2.32), frameMat);
+        frame.position.set(x, 2.1, 0);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.58, 2.35), glassMat);
+        glass.position.set(x, 2.1, 0);
+        w.add(frame, glass);
+      }
+
+      // Лобовое стекло и прожекторы на головном вагоне
+      if(idx === 0){
+        const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.75, 1.9), glassMat);
+        cabGlass.position.set(-4.42, 2.15, 0);
+        const lampL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), lightMat);
+        lampL.position.set(-4.46, 1.15, 0.65);
+        const lampR = lampL.clone();
+        lampR.position.z = -0.65;
+        w.add(cabGlass, lampL, lampR);
+      }
+      // Красные огни на последнем вагоне
+      if(idx === grp.children.length - 1){
+        const tailL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), tailMat);
+        tailL.position.set(4.46, 1.15, 0.65);
+        const tailR = tailL.clone();
+        tailR.position.z = -0.65;
+        w.add(tailL, tailR);
+      }
+    });
+  }
+
+  // Находим встречный поезд в сцене (любой второй многовагонный состав помимо trainGroup)
+  setInterval(() => {
+    scene.children.forEach(obj => {
+      if(obj !== trainGroup && obj.isGroup && obj.children.length >= 2 && obj.position.z < -1.5){
+        styleTrainGroup(obj);
+      }
+    });
+  }, 500);
+})();
+
 applyEnv();
 applyColors();
 updateHUD();
