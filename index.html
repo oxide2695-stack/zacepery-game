@@ -1006,20 +1006,21 @@ function loop(now){
 
   const dropBtn = document.createElement('button');
   dropBtn.className = fightBtn.className;
-  dropBtn.style.cssText = 'display:none; background:#dc2626; color:#fff; border:none; padding:10px 14px; border-radius:12px; font-weight:700; margin-left:6px; box-shadow:0 0 15px rgba(220,38,38,0.6);';
+  dropBtn.style.cssText = 'display:none; background:#dc2626; color:#fff; border:none; padding:10px 14px; border-radius:12px; font-weight:700; margin-left:6px; box-shadow:0 0 15px rgba(220,38,38,0.6); z-index:99;';
   fightBtn.parentNode.insertBefore(dropBtn, fightBtn.nextSibling);
 
-  let kickAnim = 0;       // Удар с разворота при нажатии "Отбить"
+  let kickAnim = 0;
   let kicker = vens;
-  let koTimer = 0;        // Окно 3 секунды на сброс
+  let koTimer = 0;
   let koGuard = null;
-  let dropPhase = 0;      // 0: нет, 1: Венсус подбегает, 2: пинок на краю
+  let dropPhase = 0;
   let dropTimer = 0;
   let flyOffGuard = null;
   let flyVel = { x: 0, y: 0, z: 0 };
 
   fightBtn.addEventListener('click', () => {
-    const gd = guards.find(item => item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.6);
+    // Находим любого активного или ближайшего охранника на крыше
+    const gd = guards.find(item => item.active || (item.c && item.c.g && item.c.g.visible && item.c.g.position.y >= 2.2));
     if(!gd || dropPhase > 0) return;
     const dV = gd.c.g.position.distanceTo(vens.g.position);
     const dO = gd.c.g.position.distanceTo(oper.g.position);
@@ -1032,7 +1033,7 @@ function loop(now){
 
   dropBtn.addEventListener('click', () => {
     if(!koGuard || koTimer <= 0 || dropPhase > 0) return;
-    dropPhase = 1; // Запускаем подбегание Венсуса к охраннику
+    dropPhase = 1;
     dropTimer = 0;
     koTimer = 0;
     dropBtn.style.display = 'none';
@@ -1046,75 +1047,80 @@ function loop(now){
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
-    // 1. Удар с разворота в голову ("Отбить")
+    // 1. Сначала даём отработать старым патчам
+    prevRender(sc, cam);
+
+    let needExtraRender = false;
+
+    // 2. Удар ногой с разворота в голову ("Отбить") — рисуем ПОВЕРХ всего
     if(kickAnim > 0){
-      kickAnim = Math.max(0, kickAnim - dt * 2.4);
+      kickAnim = Math.max(0, kickAnim - dt * 2.1);
       const p = 1 - kickAnim;
-      kicker.g.position.y = 3.02 + Math.sin(p * Math.PI) * 0.75;
-      kicker.g.rotation.y = p * Math.PI * 2;
-      kicker.g.rotation.z = -0.35;
-      kicker.legR.rotation.z = 2.15;
+      kicker.g.position.y = 3.02 + Math.sin(p * Math.PI) * 0.85;
+      kicker.g.rotation.set(0, p * Math.PI * 2, -0.35);
+      kicker.legR.rotation.set(0, 0, 2.25);
       kicker.legR.position.set(0.35, 0.85, -0.12);
-      kicker.armL.rotation.z = 1.6; kicker.armR.rotation.z = -1.2;
+      kicker.armL.rotation.set(0, 0, 1.6);
+      kicker.armR.rotation.set(0, 0, -1.2);
+      needExtraRender = true;
     }
 
-    // 2. Охранник лежит в нокауте 3 секунды (если Венсус ещё не побежал добивать)
+    // 3. Охранник вырубается и лежит на крыше 3 секунды (не слазит!)
     if(koGuard && koTimer > 0 && dropPhase === 0){
       koTimer -= dt;
       game.grab = 0;
+      koGuard.active = false;
       const gObj = koGuard.c.g;
       gObj.visible = true;
-      gObj.position.x = THREE.MathUtils.lerp(gObj.position.x, carOffsetX - 2.6, 0.15);
-      gObj.position.y = 3.16;
-      gObj.rotation.set(0.3, 0, 1.48);
+      gObj.position.set(carOffsetX - 2.3, 3.16, 1.8);
+      gObj.rotation.set(0.25, 0, 1.48);
       dropBtn.style.display = 'inline-block';
       dropBtn.textContent = `🥾 Скинуть охранника (${koTimer.toFixed(1)}с)`;
+      needExtraRender = true;
 
       if(koTimer <= 0){
         gObj.rotation.set(0, 0, 0);
         gObj.position.y = 3.02;
+        koGuard.active = true;
         koGuard = null;
         dropBtn.style.display = 'none';
       }
     }
 
-    // 3. Кат-сцена: Венсус подбегает к вырубленному охраннику и сбрасывает его с крыши
+    // 4. Кат-сцена: Венсус подбегает к охраннику и пинком сбрасывает с крыши
     if(dropPhase > 0 && koGuard){
       game.grab = 0;
       dropTimer += dt;
       const gObj = koGuard.c.g;
       gObj.visible = true;
-      gObj.position.y = 3.16;
-      gObj.rotation.set(0.3, 0, 1.48);
+      gObj.position.set(carOffsetX - 2.3, 3.16, 1.8);
+      gObj.rotation.set(0.25, 0, 1.48);
+      needExtraRender = true;
 
       if(dropPhase === 1){
-        // Венсус бежит к охраннику
         const targetX = gObj.position.x + 0.55;
-        const targetZ = gObj.position.z;
-        vens.g.position.x = THREE.MathUtils.lerp(vens.g.position.x, targetX, 0.22);
-        vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, targetZ, 0.22);
-        vens.g.position.y = 3.02 + Math.abs(Math.sin(now * 0.025)) * 0.12;
-        vens.g.rotation.set(0, Math.PI, -0.25); // Развёрнут лицом к охраннику
-        const runSwing = Math.sin(now * 0.025) * 0.9;
-        vens.legL.rotation.z = runSwing; vens.legR.rotation.z = -runSwing;
-        vens.armL.rotation.z = -runSwing; vens.armR.rotation.z = runSwing;
+        vens.g.position.x = THREE.MathUtils.lerp(vens.g.position.x, targetX, 0.25);
+        vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, gObj.position.z, 0.25);
+        vens.g.position.y = 3.02 + Math.abs(Math.sin(now * 0.03)) * 0.14;
+        vens.g.rotation.set(0, Math.PI, -0.25);
+        const runSwing = Math.sin(now * 0.03) * 0.95;
+        vens.legL.rotation.set(0, 0, runSwing); vens.legR.rotation.set(0, 0, -runSwing);
+        vens.armL.rotation.set(0, 0, -runSwing); vens.armR.rotation.set(0, 0, runSwing);
 
-        if(Math.abs(vens.g.position.x - targetX) < 0.18 || dropTimer > 0.45){
+        if(Math.abs(vens.g.position.x - targetX) < 0.2 || dropTimer > 0.45){
           dropPhase = 2;
           dropTimer = 0;
         }
       } else if(dropPhase === 2){
-        // Венсус делает мощный пинок, сталкивая охранника вниз
-        vens.g.position.y = 3.02;
-        vens.g.rotation.set(0, Math.PI, 0.28);
-        vens.legR.rotation.z = 1.85;
+        vens.g.position.set(gObj.position.x + 0.52, 3.02, gObj.position.z);
+        vens.g.rotation.set(0, Math.PI, 0.3);
+        vens.legR.rotation.set(0, 0, 1.95);
         vens.legR.position.set(0.32, 0.72, -0.12);
-        vens.armL.rotation.z = -0.8; vens.armR.rotation.z = 1.2;
+        vens.armL.rotation.set(0, 0, -0.8); vens.armR.rotation.set(0, 0, 1.2);
 
-        if(dropTimer > 0.22){
+        if(dropTimer > 0.25){
           flyOffGuard = koGuard;
-          const side = gObj.position.z >= 1.8 ? 1 : -1;
-          flyVel = { x: -0.14, y: 0.14, z: side * 0.26 };
+          flyVel = { x: -0.12, y: 0.15, z: 0.26 };
           if(typeof saveData !== 'undefined' && typeof saveData.coins === 'number'){
             saveData.coins += 25;
             if(typeof saveGame === 'function') saveGame();
@@ -1125,15 +1131,17 @@ function loop(now){
       }
     }
 
-    // 4. Полёт сброшенного охранника в сугробы
+    // 5. Полёт охранника вниз в сугробы
     if(flyOffGuard){
       const gObj = flyOffGuard.c.g;
+      gObj.visible = true;
       gObj.position.x += flyVel.x;
       gObj.position.y += flyVel.y;
       gObj.position.z += flyVel.z;
-      gObj.rotation.x += 0.2;
-      gObj.rotation.z += 0.15;
+      gObj.rotation.x += 0.22;
+      gObj.rotation.z += 0.16;
       flyVel.y -= 0.012;
+      needExtraRender = true;
       if(gObj.position.y < -0.5){
         gObj.visible = false;
         gObj.rotation.set(0, 0, 0);
@@ -1142,7 +1150,8 @@ function loop(now){
       }
     }
 
-    prevRender(sc, cam);
+    // Перерисовываем кадр с применёнными анимациями
+    if(needExtraRender) prevRender(sc, cam);
   };
 })();
 
