@@ -68,3 +68,39 @@
     }
   }, 150);
 })();
+(function makeStoryHorizontalCards(){
+  // 1. Прячем дублирующую кнопку "📖 Сюжет" слева и привязываем выбор глав к главной зелёной кнопке
+  document.querySelectorAll('#lobby button').forEach(b => {
+    if(b.textContent.includes('Сюжет')) b.style.display = 'none';
+  });
+
+  const playB = document.getElementById('playBtn');
+  if(playB){
+    playB.onclick = () => {
+      document.querySelectorAll('#lobby button').forEach(b => {
+        if(b.textContent.includes('Сюжет')) b.click();
+      });
+    };
+  }
+
+  // 2. Перестраиваем список глав из столбика в горизонтальный ряд карточек со свайпом
+  setInterval(() => {
+    const scr = Array.from(document.querySelectorAll('div')).find(d => d.innerHTML.includes('СЮЖЕТНАЯ КАМПАНИЯ') && d.style.display === 'flex');
+    if(!scr || scr.dataset.rowDone) return;
+    scr.dataset.rowDone = '1';
+
+    const title = scr.firstElementChild;
+    const closeBtn = scr.lastElementChild;
+    const cards = Array.from(scr.children).filter(el => el !== title && el !== closeBtn);
+
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-direction:row;gap:12px;overflow-x:auto;width:94%;max-width:680px;padding:10px 6px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch';
+
+    cards.forEach(c => {
+      c.style.cssText = 'flex:0 0 215px;scroll-snap-align:center;background:#1e293b;padding:14px;border-radius:16px;border:2px solid #475569;display:flex;flex-direction:column;justify-content:space-between;min-height:165px;text-align:left';
+      row.appendChild(c);
+    });
+
+    scr.insertBefore(row, closeBtn);
+  }, 100);
+})();
