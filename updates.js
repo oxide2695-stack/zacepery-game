@@ -568,3 +568,34 @@ rnd.render = function(sc, cm){
     const buckle = outline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.12), trimMat));
     buckle.position.set(0.24, 0.56, 0);
     ch.g.add(collar, buckle);
+    // Наколенники и боковые лампасы на обеих ногах
+    [ch.legL, ch.legR].forEach(lg => {
+      const knee = outline(new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.11, 0.19), darkMat));
+      knee.position.set(0.02, -0.22, 0);
+      const stripe = outline(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.18), trimMat));
+      stripe.position.set(0, -0.24, 0);
+      lg.add(knee, stripe);
+    });
+
+    // Контрастные манжеты и наплечники на обеих руках
+    [ch.armL, ch.armR].forEach(ar => {
+      const cuff = outline(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 0.18), trimMat));
+      cuff.position.set(0, -0.35, 0);
+      const pad = outline(new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.19), darkMat));
+      pad.position.set(0, -0.05, 0);
+      ar.add(cuff, pad);
+    });
+  });
+
+  // Автоматически подбираем цвет вставок под активный скин из инвентаря
+  setInterval(() => {
+    const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+    const vTrims = { default: 0x38bdf8, fire: 0xfacc15, cyber: 0xf43f5e, oxide: 0x22c55e };
+    const gTrims = { g_def: 0xfef08a, g_swat: 0x3b82f6, g_gold: 0xfde047, g_snow: 0xe0f2fe };
+    const oTrims = { o_def: 0xfef08a, o_cam: 0xa3e635, o_neon: 0xe879f9, o_pro: 0x38bdf8 };
+
+    if(vens.trimMat) vens.trimMat.color.setHex(vTrims[sel.v] || 0x38bdf8);
+    if(guard.trimMat) guard.trimMat.color.setHex(gTrims[sel.g] || 0xfef08a);
+    if(oper.trimMat) oper.trimMat.color.setHex(oTrims[sel.o] || 0xfef08a);
+  }, 400);
+})();
