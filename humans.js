@@ -184,3 +184,97 @@
   };
 })();
 
+(function smoothPosesAndRescue(){
+  // Крыша вагона находится на высоте y = 3.05 — все позы теперь строго НАД крышей
+  const POSES = [
+    // 0: Стоя
+    { y: 3.05, rz: 0.04, lL: -0.08, lR: 0.08, kL: -0.12, kR: -0.12, aL: 0.18, aR: -0.18, eL: 0.25, eR: 0.25 },
+    // 1: Сидя на крыше (ноги согнуты, сидят на поверхности)
+    { y: 3.12, rz: -0.12, lL: 1.48, lR: 1.48, kL: -1.55, kR: -1.55, aL: 0.55, aR: 0.55, eL: 0.35, eR: 0.35 },
+    // 2: На четвереньках (колени и ладони упираются ровно в крышу y=3.05)
+    { y: 3.42, rz: -1.48, lL: 1.48, lR: 1.48, kL: -1.52, kR: -1.52, aL: 1.48, aR: 1.48, eL: 0.05, eR: 0.05 },
+    // 3: Лёжа на животе прямо на крыше (хорошо видны сверху)
+    { y: 3.18, rz: -1.56, lL: 0.04, lR: 0.04, kL: -0.04, kR: -0.04, aL: 2.75, aR: 2.75, eL: 0.15, eR: 0.15 }
+  ];
+
+  [vens, oper, guard].forEach(ch => {
+    if(ch.armL && !ch.armL.elbow) ch.armL.elbow = ch.armL.joint;
+    if(ch.armR && !ch.armR.elbow) ch.armR.elbow = ch.armR.joint;
+  });
+
+  const state = new Map();
+  let lastT = performance.now();
+  const origRender = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if(g.play && g.intro <= 0){
+      // --- 1. Сцена спасения напарника за руки (g.rescue > 0) ---
+      if(g.rescue > 0 && g.victim){
+        const rescuer = g.victim === 'oper' ? vens : oper;
+        const fallen  = g.victim === 'oper' ? oper : vens;
+        const p = 1 - Math.max(0, Math.min(1, g.rescue / 1.5)); // Прогресс от 0 до 1
+
+        // Спасатель подходит к правому краю крыши (z = 2.85) и разворачивается лицом к висящему
+        rescuer.g.position.x = fallen.g.position.x;
+        rescuer.g.position.z = THREE.MathUtils.lerp(1.8, 2.82, Math.min(1, p * 2.5));
+        rescuer.g.position.y = 3.12;
+        rescuer.g.rotation.y = -Math.PI / 2; // Лицом к краю крыши!
+        rescuer.g.rotation.z = p < 0.65 ? -0.85 : THREE.MathUtils.lerp(-0.85, -0.1, (p - 0.65) / 0.35);
+
+        // Садится на колени у края и протягивает обе руки вниз к рукам напарника
+        rescuer.legL.rotation.z = 1.45; rescuer.legR.rotation.z = 1.45;
+        if(rescuer.legL.joint) rescuer.legL.joint.rotation.z = -1.55;
+        if(rescuer.legR.joint) rescuer.legR.joint.rotation.z = -1.55;
+        rescuer.armL.rotation.z = p < 0.65 ? 1.75 : 0.9;
+        rescuer.armR.rotation.z = p < 0.65 ? 1.75 : 0.9;
+        if(rescuer.armL.elbow) rescuer.armL.elbow.rotation.z = 0.1;
+        if(rescuer.armR.elbow) rescuer.armR.elbow.rotation.z = 0.1;
+
+        // Повисший напарник тянет руки вверх к спасателю и поднимается на крышу
+        fallen.g.rotation.y = Math.PI / 2; // Лицом к спасателю
+        fallen.g.rotation.z = THREE.MathUtils.lerp(-0.15, -1.2, p);
+        fallen.g.position.y = THREE.MathUtils.lerp(2.05, 3.18, Math.max(0, (p - 0.25) / 0.75));
+        fallen.g.position.z = THREE.MathUtils.lerp(3.45, 2.55, Math.max(0, (p - 0.35) / 0.65));
+        fallen.armL.rotation.z = 2.85; fallen.armR.rotation.z = 2.85;
+        if(fallen.armL.elbow) fallen.armL.elbow.rotation.z = 0.1;
+        if(fallen.armR.elbow) fallen.armR.elbow.rotation.z = 0.1;
+
+        state.clear();
+        origRender(sc, cm);
+        return;
+      }
+
+      // --- 2. Плавная смена обычных поз строго над крышей ---
+      if(g.risk < 95){
+        const target = POSES[g.pose] || POSES[0];
+        const lerpSpd = Math.min(1, dt * 8.5);
+
+        [vens, oper].forEach((ch, idx) => {
+          const isRunning = Math.abs(ch.legL.rotation.z) > 0.4 && g.pose === 0 && (Math.abs(ch.legL.rotation.z + ch.legR.rotation.z) < 0.2);
+          if(isRunning){ state.delete(ch); return; }
+
+          if(!state.has(ch)) state.set(ch, { ...target });
+          const cur = state.get(ch);
+          for(let k in target) cur[k] = THREE.MathUtils.lerp(cur[k], target[k], lerpSpd);
+
+          const sway = Math.sin(now * 0.012 + idx) * (g.spd / 160) * 0.04;
+          ch.g.position.y = cur.y;
+          ch.g.rotation.z = cur.rz + sway;
+          ch.legL.rotation.z = cur.lL; ch.legR.rotation.z = cur.lR;
+          ch.armL.rotation.z = cur.aL; ch.armR.rotation.z = cur.aR;
+          if(ch.legL.joint) ch.legL.joint.rotation.z = cur.kL;
+          if(ch.legR.joint) ch.legR.joint.rotation.z = cur.kR;
+          if(ch.armL.elbow) ch.armL.elbow.rotation.z = cur.eL;
+          if(ch.armR.elbow) ch.armR.elbow.rotation.z = cur.eR;
+        });
+      }
+    } else {
+      state.clear();
+    }
+
+    origRender(sc, cm);
+  };
+})();
