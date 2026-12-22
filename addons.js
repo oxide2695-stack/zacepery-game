@@ -42,3 +42,25 @@
   }, 50);
 })();
 
+(function fixSkinOnWeatherChange(){
+  const vSkins = {
+    default: { c: 0x2563eb, ch: 0xf8fafc, pt: 0x1e293b },
+    fire:    { c: 0x18181b, ch: 0xf97316, pt: 0x451a03 },
+    cyber:   { c: 0x3b0764, ch: 0x06b6d4, pt: 0x0f172a },
+    oxide:   { c: 0x090d16, ch: 0xfacc15, pt: 0x171717 }
+  };
+
+  function keepEquippedSkin(){
+    try {
+      const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+      const v = vSkins[sel.v] || vSkins.default;
+      vens.coatMat.color.setHex(v.c);
+      vens.chestMat.color.setHex(v.ch);
+      vens.pantsMat.color.setHex(v.pt);
+    } catch(e) {}
+  }
+
+  const locB = document.getElementById('locBtn');
+  if(locB) locB.addEventListener('click', () => setTimeout(keepEquippedSkin, 20));
+  keepEquippedSkin();
+})();
