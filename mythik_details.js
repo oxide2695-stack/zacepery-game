@@ -93,3 +93,77 @@
 
   horrorBag.add(main, topCap, sideL, sideR, eyeL, eyeR, buckle, smile);
   vens.g.add(horrorBag);
+  const TABS = [
+    { id:'v', icon:'🧥', name:'Венсус', list:[
+      {k:'default', n:'Классика', p:0, col:'#2563eb'}, {k:'fire', n:'Огненный', p:250, col:'#f97316'},
+      {k:'cyber', n:'Киберпанк', p:500, col:'#06b6d4'}, {k:'oxide', n:'OXIDE ⚡', p:1500, col:'#facc15'},
+      {k:'ice_veil', n:'Ледяная вуаль', p:2000, col:'#38bdf8'}
+    ]},
+    { id:'a', icon:'🎒', name:'Аксессуары', list:[
+      {k:'none', n:'Снять акс.', p:0, col:'#64748b'}, {k:'horror', n:'Ночной ужас', p:650, col:'#f97316'},
+      {k:'bag', n:'Рюкзак PRO', p:200, col:'#0284c7'}, {k:'cap', n:'Кепка 700', p:350, col:'#ef4444'},
+      {k:'halo', n:'Неон-нимб', p:800, col:'#22c55e'}
+    ]},
+    { id:'o', icon:'🎥', name:'Оператор', list:[
+      {k:'o_def', n:'Красный', p:0, col:'#dc2626'}, {k:'o_cam', n:'Хаки', p:250, col:'#4d7c0f'},
+      {k:'o_neon', n:'Неон', p:550, col:'#9333ea'}, {k:'o_pro', n:'Студия', p:900, col:'#f8fafc'}
+    ]},
+    { id:'g', icon:'👮', name:'Охранник', list:[
+      {k:'g_def', n:'Стандарт', p:0, col:'#eab308'}, {k:'g_swat', n:'ОМОН', p:300, col:'#1e3a8a'},
+      {k:'g_gold', n:'Элита', p:600, col:'#facc15'}, {k:'g_snow', n:'Зимний', p:450, col:'#38bdf8'}
+    ]}
+  ];
+
+  let curTab = 'v';
+  const sc = document.getElementById('shopScr');
+  if(sc){
+    sc.style.cssText = 'display:none;position:fixed;inset:0;background:linear-gradient(90deg,transparent 0%,transparent 42%,rgba(15,23,42,0.92) 48%);z-index:50;flex-direction:row;justify-content:flex-end;padding:10px';
+    sc.innerHTML = `<div style="width:52%;max-width:340px;height:100%;display:flex;flex-direction:column;gap:8px;padding-right:46px">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:6px">
+        <span id="pTabTitle" style="font-weight:900;color:#fbbf24;font-size:13px">КОСТЮМЫ</span>
+        <button id="pClose" class="btn" style="background:#ef4444;padding:4px 10px;font-size:12px">✕</button>
+      </div>
+      <div id="pGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow-y:auto"></div>
+    </div>
+    <div id="pSide" style="position:fixed;right:6px;top:12px;bottom:12px;width:42px;background:rgba(9,13,22,0.9);border-radius:10px;border:1px solid #334155;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:10px"></div>`;
+    document.getElementById('pClose').onclick = () => sc.style.display = 'none';
+  }
+  function drawPubgInv(){
+    const tab = TABS.find(t => t.id === curTab) || TABS[0];
+    document.getElementById('pTabTitle').textContent = tab.name.toUpperCase();
+    const own = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+    const sel = JSON.parse(localStorage.getItem('z_inv') || '{"v":"default","a":"none","g":"g_def","o":"o_def"}');
+
+    const grid = document.getElementById('pGrid'); grid.innerHTML = '';
+    tab.list.forEach(it => {
+      const has = own.has(it.k), act = sel[tab.id] === it.k;
+      const card = document.createElement('button');
+      card.style.cssText = `background:linear-gradient(180deg,${it.col}33,#1e293b);border:2px solid ${act ? '#fbbf24' : '#334155'};border-radius:8px;padding:8px 4px;color:#fff;font-size:10px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:74px`;
+      card.innerHTML = `<div style="width:22px;height:22px;border-radius:6px;background:${it.col};border:1px solid #090d16"></div>
+        <div style="margin:4px 0;line-height:1.1">${it.n}</div>
+        <div style="color:${act ? '#fbbf24' : '#38bdf8'}">${act ? '✓' : has ? 'Надеть' : it.p + '💎'}</div>`;
+      card.onclick = () => {
+        if(!has && save.coins >= it.p){ save.coins -= it.p; own.add(it.k); saveGame(); localStorage.setItem('z_own', JSON.stringify([...own])); }
+        if(own.has(it.k)){ sel[tab.id] = it.k; localStorage.setItem('z_inv', JSON.stringify(sel)); drawPubgInv(); }
+      };
+      grid.appendChild(card);
+    });
+
+    const side = document.getElementById('pSide'); side.innerHTML = '';
+    TABS.forEach(t => {
+      const b = document.createElement('button');
+      b.style.cssText = `width:32px;height:32px;border-radius:8px;border:1px solid ${curTab === t.id ? '#fbbf24' : 'transparent'};background:${curTab === t.id ? '#334155' : 'transparent'};font-size:16px`;
+      b.textContent = t.icon;
+      b.onclick = () => { curTab = t.id; drawPubgInv(); };
+      side.appendChild(b);
+    });
+  }
+
+  const sb = document.getElementById('shopBtn');
+  if(sb) sb.onclick = () => { drawPubgInv(); sc.style.display = 'flex'; };
+
+  setInterval(() => {
+    const a = JSON.parse(localStorage.getItem('z_inv') || '{}').a || 'none';
+    horrorBag.visible = a === 'horror';
+  }, 60);
+})();
