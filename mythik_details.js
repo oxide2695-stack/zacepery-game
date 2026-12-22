@@ -58,3 +58,38 @@
     }
   }, 40);
 })();
+(function initPubgInvAndBag(){
+  // 1. Объёмный 3D-рюкзак «Ночной ужас» (как на 2-м скриншоте)
+  const horrorBag = new THREE.Group();
+  const bagBody = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45 });
+  const bagTrim = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.5 });
+  const glowOrg = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.1 });
+  const mouthYel = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.6 });
+
+  function edgeMesh(geo, mat){
+    const m = new THREE.Mesh(geo, mat);
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.85 })));
+    return m;
+  }
+
+  // Основной объёмный корпус, верхний клапан, боковые карманы и лямки
+  const main = edgeMesh(new THREE.BoxGeometry(0.24, 0.44, 0.32), bagBody); main.position.set(-0.29, 0.88, 0);
+  const topCap = edgeMesh(new THREE.BoxGeometry(0.22, 0.12, 0.30), bagTrim); topCap.position.set(-0.28, 1.12, 0);
+  const sideL = edgeMesh(new THREE.BoxGeometry(0.16, 0.28, 0.06), bagTrim); sideL.position.set(-0.29, 0.84, 0.18);
+  const sideR = edgeMesh(new THREE.BoxGeometry(0.16, 0.28, 0.06), bagTrim); sideR.position.set(-0.29, 0.84, -0.18);
+
+  // Светящиеся оранжевые глаза-карманы и зубчатая улыбка «Ночного ужаса» на спинке
+  const eyeL = edgeMesh(new THREE.BoxGeometry(0.04, 0.07, 0.07), glowOrg); eyeL.position.set(-0.41, 0.98, 0.07); eyeL.rotation.x = 0.25;
+  const eyeR = edgeMesh(new THREE.BoxGeometry(0.04, 0.07, 0.07), glowOrg); eyeR.position.set(-0.41, 0.98, -0.07); eyeR.rotation.x = -0.25;
+  const buckle = edgeMesh(new THREE.BoxGeometry(0.05, 0.05, 0.06), bagTrim); buckle.position.set(-0.41, 1.01, 0);
+  const smile = edgeMesh(new THREE.BoxGeometry(0.04, 0.06, 0.22), mouthYel); smile.position.set(-0.41, 0.85, 0);
+
+  // Плечевые лямки
+  [-0.11, 0.11].forEach(z => {
+    const strap = edgeMesh(new THREE.BoxGeometry(0.24, 0.42, 0.04), bagBody);
+    strap.position.set(-0.16, 0.92, z);
+    horrorBag.add(strap);
+  });
+
+  horrorBag.add(main, topCap, sideL, sideR, eyeL, eyeR, buckle, smile);
+  vens.g.add(horrorBag);
