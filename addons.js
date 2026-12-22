@@ -260,3 +260,87 @@
     grid.firstElementChild.appendChild(btn);
   }, 150);
 })();
+(function addPaintedContours(){
+  function makePatternTex(baseHex, lineHex, accentHex, isPants){
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+
+    const toCol = h => '#' + h.toString(16).padStart(6, '0');
+    const c1 = toCol(baseHex), c2 = toCol(accentHex), ln = toCol(lineHex);
+
+    const grd = ctx.createLinearGradient(0, 0, 128, 128);
+    grd.addColorStop(0, c1);
+    grd.addColorStop(1, c2);
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 128, 128);
+
+    ctx.strokeStyle = ln;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 122, 122);
+    ctx.lineWidth = 3;
+
+    if(isPants){
+      // Вертикальные лампасы с контуром
+      ctx.fillStyle = c2;
+      ctx.fillRect(12, 0, 14, 128); ctx.strokeRect(12, 0, 14, 128);
+      ctx.fillRect(102, 0, 14, 128); ctx.strokeRect(102, 0, 14, 128);
+
+      // Защитные наколенники с заклёпками по центру штанин
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(36, 46, 56, 36);
+      ctx.strokeRect(36, 46, 56, 36);
+      ctx.fillStyle = '#94a3b8';
+      [[44,54],[84,54],[44,74],[84,74]].forEach(([x,y]) => ctx.fillRect(x-3, y-3, 6, 6));
+    } else {
+      // Молния, швы и наплечники сверху
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 128, 22); ctx.strokeRect(0, 0, 128, 22);
+      ctx.beginPath(); ctx.moveTo(64, 22); ctx.lineTo(64, 102); ctx.stroke();
+
+      // Нагрудные карманы и эмблема-шеврон
+      ctx.fillStyle = c2;
+      ctx.fillRect(18, 36, 32, 26); ctx.strokeRect(18, 36, 32, 26);
+      ctx.fillRect(78, 36, 32, 26); ctx.strokeRect(78, 36, 32, 26);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(34, 42); ctx.lineTo(42, 54); ctx.lineTo(26, 54); ctx.closePath(); ctx.fill();
+
+      // Ремень внизу куртки с металлической бляшкой по центру
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 102, 128, 26); ctx.strokeRect(0, 102, 128, 26);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(46, 104, 36, 22); ctx.strokeRect(46, 104, 36, 22);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(58, 110, 12, 10);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  let lastSig = '';
+  setInterval(() => {
+    const sel = localStorage.getItem('z_inv') || 'def';
+    if(sel === lastSig) return;
+    lastSig = sel;
+
+    [
+      { ch: vens, acc: 0x38bdf8 },
+      { ch: oper, acc: 0xfacc15 },
+      { ch: guard, acc: 0xfde047 }
+    ].forEach(({ ch, acc }) => {
+      const coatCol = ch.coatMat.color.getHex();
+      const pantsCol = ch.pantsMat.color.getHex();
+      const chestCol = ch.chestMat.color.getHex();
+
+      ch.coatMat.map = makePatternTex(coatCol, 0x090d16, chestCol || acc, false);
+      ch.coatMat.color.setHex(0xffffff);
+      ch.coatMat.needsUpdate = true;
+
+      ch.pantsMat.map = makePatternTex(pantsCol, 0x090d16, acc, true);
+      ch.pantsMat.color.setHex(0xffffff);
+      ch.pantsMat.needsUpdate = true;
+    });
+  }, 300);
+})();
