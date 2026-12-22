@@ -64,3 +64,73 @@
   if(locB) locB.addEventListener('click', () => setTimeout(keepEquippedSkin, 20));
   keepEquippedSkin();
 })();
+(function upgradeAnatomy3D(){
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.5 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+  const soleM = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+  const hairM = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+
+  function makeLimb(topR, midR, botR, upperM, lowerM, isLeg){
+    const root = new THREE.Group();
+    const joint1 = new THREE.Mesh(new THREE.SphereGeometry(topR, 12, 12), upperM);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(topR, midR, 0.24, 14), upperM);
+    upper.position.y = -0.12;
+    const kneeElbow = new THREE.Group(); kneeElbow.position.y = -0.24;
+    const joint2 = new THREE.Mesh(new THREE.SphereGeometry(midR * 0.96, 12, 12), lowerM);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(midR * 0.92, botR, 0.24, 14), lowerM);
+    lower.position.y = -0.12;
+    kneeElbow.add(joint2, lower);
+
+    if(isLeg){
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.11), darkM); foot.position.set(0.04, -0.26, 0);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.03, 0.12), soleM); sole.position.set(0.04, -0.3, 0);
+      kneeElbow.add(foot, sole);
+    } else {
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.045), skinM); palm.position.set(0, -0.27, 0);
+      const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.03), skinM); thumb.position.set(0.035, -0.25, 0.02);
+      kneeElbow.add(palm, thumb);
+    }
+    root.add(joint1, upper, kneeElbow);
+    root.subJoint = kneeElbow;
+    return root;
+  }
+
+  [vens, oper, guard].forEach((ch, idx) => {
+    ch.g.children.slice().forEach(c => {
+      if(c !== ch.legL && c !== ch.legR && c !== ch.armL && c !== ch.armR && !c.isSprite && !c.isGroup) ch.g.remove(c);
+    });
+
+    // Скульптурный торс: широкие плечи, сужение к талии и таз
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.13, 0.34, 16), ch.coatMat);
+    chest.scale.set(0.82, 1, 1.32); chest.position.y = 0.98;
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.155, 0.24, 16), ch.coatMat);
+    waist.scale.set(0.85, 1, 1.25); waist.position.y = 0.70;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.11, 12), skinM); neck.position.y = 1.20;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 16), skinM);
+    head.scale.set(0.94, 1.1, 0.9); head.position.y = 1.36;
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 14, 0, Math.PI*2, 0, Math.PI*0.58), idx === 0 ? hairM : darkM);
+    hair.position.set(-0.01, 1.37, 0);
+    ch.g.add(chest, waist, neck, head, hair);
+
+    // Заменяем руки и ноги на двухсуставные конечности (с коленями, локтями и ладонями)
+    const oldParts = [ch.legL, ch.legR, ch.armL, ch.armR];
+    oldParts.forEach(p => ch.g.remove(p));
+    ch.legL = makeLimb(0.095, 0.068, 0.05, ch.pantsMat, darkM, true); ch.legL.position.set(0, 0.58, 0.11);
+    ch.legR = makeLimb(0.095, 0.068, 0.05, ch.pantsMat, darkM, true); ch.legR.position.set(0, 0.58, -0.11);
+    ch.armL = makeLimb(0.068, 0.055, 0.042, ch.coatMat, skinM, false); ch.armL.position.set(0, 1.10, 0.26);
+    ch.armR = makeLimb(0.068, 0.055, 0.042, ch.coatMat, skinM, false); ch.armR.position.set(0, 1.10, -0.26);
+    ch.g.add(ch.legL, ch.legR, ch.armL, ch.armR);
+  });
+
+  // Сгибаем колени и локти при сидении и в движении
+  setInterval(() => {
+    [vens, oper, guard].forEach(ch => {
+      const sit = ch.legL.rotation.z > 0.8;
+      if(ch.legL.subJoint) ch.legL.subJoint.rotation.z = sit ? -1.45 : -0.12;
+      if(ch.legR.subJoint) ch.legR.subJoint.rotation.z = sit ? -1.45 : -0.12;
+      if(ch.armL.subJoint) ch.armL.subJoint.rotation.z = 0.35;
+      if(ch.armR.subJoint) ch.armR.subJoint.rotation.z = 0.35;
+    });
+  }, 60);
+})();
+ы
