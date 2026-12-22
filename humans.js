@@ -116,51 +116,55 @@
   };
 })();
 (function smoothPoseTransitions(){
-  const st = new Map();
+  const cur = new Map();
   let lastT = performance.now();
 
-  const origRender = rnd.render.bind(rnd);
+  const baseRender = rnd.render.bind(rnd);
   rnd.render = function(sc, cm){
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
     if(g.play && g.intro <= 0){
-      const k = Math.min(1, dt * 11);
+      const spd = Math.min(1, dt * 9); // Скорость плавного перехода (~0.25 сек)
       [vens, oper].forEach(ch => {
-        if(!st.has(ch)) st.set(ch, {
-          py: ch.g.position.y, rz: ch.g.rotation.z,
-          lL: ch.legL.rotation.z, lR: ch.legR.rotation.z,
-          aL: ch.armL.rotation.z, aR: ch.armR.rotation.z,
-          kL: ch.legL.joint ? ch.legL.joint.rotation.z : 0,
-          kR: ch.legR.joint ? ch.legR.joint.rotation.z : 0
-        });
-        const cur = st.get(ch);
-        cur.py = THREE.MathUtils.lerp(cur.py, ch.g.position.y, k);
-        cur.rz = THREE.MathUtils.lerp(cur.rz, ch.g.rotation.z, k);
-        cur.lL = THREE.MathUtils.lerp(cur.lL, ch.legL.rotation.z, k);
-        cur.lR = THREE.MathUtils.lerp(cur.lR, ch.legR.rotation.z, k);
-        cur.aL = THREE.MathUtils.lerp(cur.aL, ch.armL.rotation.z, k);
-        cur.aR = THREE.MathUtils.lerp(cur.aR, ch.armR.rotation.z, k);
+        const tgtY = ch.g.position.y;
+        const tgtRz = ch.g.rotation.z;
+        const tgtLL = ch.legL.rotation.z;
+        const tgtLR = ch.legR.rotation.z;
+        const tgtAL = ch.armL.rotation.z;
+        const tgtAR = ch.armR.rotation.z;
+        const tgtKL = ch.legL.joint ? ch.legL.joint.rotation.z : 0;
+        const tgtKR = ch.legR.joint ? ch.legR.joint.rotation.z : 0;
 
-        ch.g.position.y = cur.py;
-        ch.g.rotation.z = cur.rz;
-        ch.legL.rotation.z = cur.lL;
-        ch.legR.rotation.z = cur.lR;
-        ch.armL.rotation.z = cur.aL;
-        ch.armR.rotation.z = cur.aR;
-
-        if(ch.legL.joint && ch.legR.joint){
-          cur.kL = THREE.MathUtils.lerp(cur.kL, ch.legL.joint.rotation.z, k);
-          cur.kR = THREE.MathUtils.lerp(cur.kR, ch.legR.joint.rotation.z, k);
-          ch.legL.joint.rotation.z = cur.kL;
-          ch.legR.joint.rotation.z = cur.kR;
+        if(!cur.has(ch)){
+          cur.set(ch, { y: tgtY, rz: tgtRz, lL: tgtLL, lR: tgtLR, aL: tgtAL, aR: tgtAR, kL: tgtKL, kR: tgtKR });
         }
+        const s = cur.get(ch);
+
+        // Если персонаж не бежит на другой вагон, плавно тянем позу к целевой
+        s.y  = THREE.MathUtils.lerp(s.y,  tgtY,  spd);
+        s.rz = THREE.MathUtils.lerp(s.rz, tgtRz, spd);
+        s.lL = THREE.MathUtils.lerp(s.lL, tgtLL, spd);
+        s.lR = THREE.MathUtils.lerp(s.lR, tgtLR, spd);
+        s.aL = THREE.MathUtils.lerp(s.aL, tgtAL, spd);
+        s.aR = THREE.MathUtils.lerp(s.aR, tgtAR, spd);
+        s.kL = THREE.MathUtils.lerp(s.kL, tgtKL, spd);
+        s.kR = THREE.MathUtils.lerp(s.kR, tgtKR, spd);
+
+        ch.g.position.y = s.y;
+        ch.g.rotation.z = s.rz;
+        ch.legL.rotation.z = s.lL;
+        ch.legR.rotation.z = s.lR;
+        ch.armL.rotation.z = s.aL;
+        ch.armR.rotation.z = s.aR;
+        if(ch.legL.joint) ch.legL.joint.rotation.z = s.kL;
+        if(ch.legR.joint) ch.legR.joint.rotation.z = s.kR;
       });
     } else {
-      st.clear();
+      cur.clear();
     }
 
-    origRender(sc, cm);
+    baseRender(sc, cm);
   };
 })();
