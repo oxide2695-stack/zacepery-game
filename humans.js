@@ -115,56 +115,72 @@
     prevRnd(sc, cm);
   };
 })();
-(function smoothPoseTransitions(){
-  const cur = new Map();
+(function smoothHumanPoses(){
+  const POSES = [
+    // 0: Стоя (уверенная стойка с легким приседом на коленях)
+    { y: 3.00, rz: 0.05, lL: -0.1, lR: 0.1, kL: -0.15, kR: -0.15, aL: 0.2, aR: -0.2, eL: 0.3, eR: 0.3 },
+    // 1: Сидя на крыше (ноги согнуты в коленях, руки упираются сзади/на коленях)
+    { y: 2.52, rz: -0.15, lL: 1.45, lR: 1.45, kL: -1.65, kR: -1.65, aL: 0.65, aR: 0.65, eL: 0.4, eR: 0.4 },
+    // 2: На четвереньках (спина параллельно крыше, упор на колени и прямые руки)
+    { y: 2.48, rz: -1.45, lL: 1.45, lR: 1.45, kL: -1.55, kR: -1.55, aL: 1.45, aR: 1.45, eL: 0.05, eR: 0.05 },
+    // 3: Лёжа на животе (плотно прижаты к крыше от ветра и туннелей)
+    { y: 2.22, rz: -1.56, lL: 0.05, lR: 0.05, kL: -0.05, kR: -0.05, aL: 2.8, aR: 2.8, eL: 0.2, eR: 0.2 }
+  ];
+
+  // Добавляем сгиб в локтях при создании рук, если его еще нет
+  [vens, oper, guard].forEach(ch => {
+    if(ch.armL && !ch.armL.elbow) ch.armL.elbow = ch.armL.joint;
+    if(ch.armR && !ch.armR.elbow) ch.armR.elbow = ch.armR.joint;
+  });
+
+  const state = new Map();
   let lastT = performance.now();
 
-  const baseRender = rnd.render.bind(rnd);
+  const origRender = rnd.render.bind(rnd);
   rnd.render = function(sc, cm){
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    if(g.play && g.intro <= 0){
-      const spd = Math.min(1, dt * 9); // Скорость плавного перехода (~0.25 сек)
-      [vens, oper].forEach(ch => {
-        const tgtY = ch.g.position.y;
-        const tgtRz = ch.g.rotation.z;
-        const tgtLL = ch.legL.rotation.z;
-        const tgtLR = ch.legR.rotation.z;
-        const tgtAL = ch.armL.rotation.z;
-        const tgtAR = ch.armR.rotation.z;
-        const tgtKL = ch.legL.joint ? ch.legL.joint.rotation.z : 0;
-        const tgtKR = ch.legR.joint ? ch.legR.joint.rotation.z : 0;
+    if(g.play && g.intro <= 0 && g.risk < 95){
+      const target = POSES[g.pose] || POSES[0];
+      const lerpSpd = Math.min(1, dt * 8.5); // Плавность анимации
 
-        if(!cur.has(ch)){
-          cur.set(ch, { y: tgtY, rz: tgtRz, lL: tgtLL, lR: tgtLR, aL: tgtAL, aR: tgtAR, kL: tgtKL, kR: tgtKR });
+      [vens, oper].forEach((ch, idx) => {
+        // Не ломаем анимацию бега, если герой прямо сейчас перебегает на другой вагон
+        const isRunning = Math.abs(ch.legL.rotation.z) > 0.4 && g.pose === 0 && (Math.abs(ch.legL.rotation.z + ch.legR.rotation.z) < 0.2);
+        if(isRunning) { state.delete(ch); return; }
+
+        if(!state.has(ch)){
+          state.set(ch, { ...target });
         }
-        const s = cur.get(ch);
+        const cur = state.get(ch);
 
-        // Если персонаж не бежит на другой вагон, плавно тянем позу к целевой
-        s.y  = THREE.MathUtils.lerp(s.y,  tgtY,  spd);
-        s.rz = THREE.MathUtils.lerp(s.rz, tgtRz, spd);
-        s.lL = THREE.MathUtils.lerp(s.lL, tgtLL, spd);
-        s.lR = THREE.MathUtils.lerp(s.lR, tgtLR, spd);
-        s.aL = THREE.MathUtils.lerp(s.aL, tgtAL, spd);
-        s.aR = THREE.MathUtils.lerp(s.aR, tgtAR, spd);
-        s.kL = THREE.MathUtils.lerp(s.kL, tgtKL, spd);
-        s.kR = THREE.MathUtils.lerp(s.kR, tgtKR, spd);
+        // Плавный переход всех суставов
+        for(let k in target){
+          cur[k] = THREE.MathUtils.lerp(cur[k], target[k], lerpSpd);
+        }
 
-        ch.g.position.y = s.y;
-        ch.g.rotation.z = s.rz;
-        ch.legL.rotation.z = s.lL;
-        ch.legR.rotation.z = s.lR;
-        ch.armL.rotation.z = s.aL;
-        ch.armR.rotation.z = s.aR;
-        if(ch.legL.joint) ch.legL.joint.rotation.z = s.kL;
-        if(ch.legR.joint) ch.legR.joint.rotation.z = s.kR;
+        // Лёгкое покачивание от скорости поезда
+        const sway = Math.sin(now * 0.012 + idx) * (g.spd / 160) * 0.04;
+
+        ch.g.position.y = cur.y;
+        ch.g.rotation.z = cur.rz + sway;
+        ch.legL.rotation.z = cur.lL;
+        ch.legR.rotation.z = cur.lR;
+        ch.armL.rotation.z = cur.aL;
+        ch.armR.rotation.z = cur.aR;
+
+        if(ch.legL.joint) ch.legL.joint.rotation.z = cur.kL;
+        if(ch.legR.joint) ch.legR.joint.rotation.z = cur.kR;
+        if(ch.armL.elbow) ch.armL.elbow.rotation.z = cur.eL;
+        if(ch.armR.elbow) ch.armR.elbow.rotation.z = cur.eR;
       });
     } else {
-      cur.clear();
+      state.clear();
     }
 
-    baseRender(sc, cm);
+    origRender(sc, cm);
   };
 })();
+
