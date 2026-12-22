@@ -377,3 +377,105 @@
     }
   };
 })();
+(function rotateLobbyChars(){
+  let rotOffset = 0, dragging = false, lastX = 0;
+  const gl = document.getElementById('gl');
+
+  gl.addEventListener('pointerdown', e => {
+    if(!g.play){ dragging = true; lastX = e.clientX; }
+  });
+  window.addEventListener('pointerup', () => dragging = false);
+  window.addEventListener('pointermove', e => {
+    if(dragging && !g.play){
+      rotOffset += (e.clientX - lastX) * 0.015;
+      lastX = e.clientX;
+    }
+  });
+
+  // Применяем поворот поверх стандартной анимации в домике
+  const prevRnd = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    prevRnd(sc, cm);
+    if(!g.play){
+      vens.g.rotation.y += rotOffset;
+      oper.g.rotation.y += rotOffset;
+    } else {
+      rotOffset = 0;
+    }
+  };
+})();
+(function sharpenContoursAndAcc(){
+  // 1. Делаем текстуры одежды сверхчёткими (512x512 + NearestFilter без мыла)
+  function makeCrispTex(baseHex, accentHex, isPants){
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const hex = h => '#' + h.toString(16).padStart(6, '0');
+    const c1 = hex(baseHex), c2 = hex(accentHex);
+
+    ctx.fillStyle = c1; ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = '#090d16'; ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, 498, 498);
+
+    if(isPants){
+      // Чёткие лампасы и наколенники с заклёпками
+      [48, 420].forEach(x => {
+        ctx.fillStyle = c2; ctx.fillRect(x, 0, 44, 512); ctx.strokeRect(x, 0, 44, 512);
+      });
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(150, 190, 212, 130); ctx.strokeRect(150, 190, 212, 130);
+      ctx.fillStyle = '#e2e8f0';
+      [[175,215],[337,215],[175,295],[337,295]].forEach(([x,y]) => ctx.fillRect(x-8, y-8, 16, 16));
+    } else {
+      // Наплечники, молния, карманы с шевроном и ремень с золотой бляшкой
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 512, 85); ctx.strokeRect(0, 0, 512, 85);
+      ctx.beginPath(); ctx.moveTo(256, 85); ctx.lineTo(256, 410); ctx.stroke();
+
+      [[72,140],[310,140]].forEach(([x,y]) => {
+        ctx.fillStyle = c2; ctx.fillRect(x, y, 130, 105); ctx.strokeRect(x, y, 130, 105);
+      });
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(137, 165); ctx.lineTo(170, 215); ctx.lineTo(104, 215); ctx.closePath(); ctx.fill();
+
+      // Пояс и бляшка
+      ctx.fillStyle = '#090d16'; ctx.fillRect(0, 410, 512, 102); ctx.strokeRect(0, 410, 512, 102);
+      ctx.fillStyle = '#fbbf24'; ctx.fillRect(190, 420, 132, 82); ctx.strokeRect(190, 420, 132, 82);
+      ctx.fillStyle = '#090d16'; ctx.fillRect(236, 442, 40, 38);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // 2. Поправляем посадку кепки, рюкзака и нимба на анатомическую модель + повышаем чёткость рендера
+  rnd.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+  vens.g.children.forEach(obj => {
+    if(obj.isGroup && obj.children.length === 2){
+      const first = obj.children[0];
+      if(first.position.y > 1.5){ // Это кепка — опускаем плотно на голову
+        obj.position.y = -0.07;
+        obj.scale.set(0.92, 0.9, 0.92);
+      } else if(first.position.x < -0.25){ // Это рюкзак — прижимаем ближе к спине
+        obj.position.x = 0.08;
+      }
+    } else if(obj.isMesh && obj.geometry && obj.geometry.type === 'TorusGeometry' && obj.position.y > 1.65){
+      obj.position.y = 1.63; // Опускаем неон-нимб чуть ниже к голове
+    }
+  });
+
+  // Перерисовываем текстуры в высоком разрешении (512x512)
+  const vMap = { default:[0x2563eb,0x38bdf8], fire:[0x18181b,0xf97316], cyber:[0x3b0764,0x06b6d4], oxide:[0x090d16,0xfacc15], ice_veil:[0x1d4ed8,0x38bdf8] };
+  let prev = '';
+  setInterval(() => {
+    const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+    const key = sel.v || 'default';
+    if(key === prev) return;
+    prev = key;
+    const [c1, c2] = vMap[key] || vMap.default;
+    vens.coatMat.map = makeCrispTex(c1, c2, false); vens.coatMat.needsUpdate = true;
+    vens.pantsMat.map = makeCrispTex(0x1e293b, c2, true); vens.pantsMat.needsUpdate = true;
+    oper.coatMat.map = makeCrispTex(0xdc2626, 0xfacc15, false); oper.coatMat.needsUpdate = true;
+    guard.coatMat.map = makeCrispTex(0x1e293b, 0xfde047, false); guard.coatMat.needsUpdate = true;
+  }, 350);
+})();
