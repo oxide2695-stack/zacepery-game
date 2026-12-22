@@ -479,50 +479,51 @@
     guard.coatMat.map = makeCrispTex(0x1e293b, 0xfde047, false); guard.coatMat.needsUpdate = true;
   }, 350);
 })();
-(function fixCapAndSmooth360(){
-  // 1. Поправляем посадку кепки ровно на макушку и лоб (без просвечивания волос сверху)
+(function fixCapAndSpin360(){
+  // 1. Находим кепку по красному цвету козырька/тульи (0xef4444) и ставим идеально на макушку
   vens.g.children.forEach(obj => {
-    if(obj.isGroup && obj.children.length === 2 && obj.children[0].position.y > 1.5){
-      obj.position.set(0.01, -0.02, 0);
-      obj.scale.set(1.05, 1.05, 1.05);
+    if(obj.isGroup && obj.children.length === 2){
+      const c = obj.children[0].material && obj.children[0].material.color;
+      if(c && c.getHex() === 0xef4444){
+        obj.position.set(0.01, -0.015, 0);
+        obj.scale.set(1.06, 1.1, 1.06);
+      }
     }
   });
 
-  // 2. Вращение Венсуса пальцем/мышью на 360° + плавный возврат через 1.5 сек
+  // 2. Включаем свободный свайп пальцем по всему экрану в лобби (360° + плавный возврат)
   let spinY = 0, isDrag = false, startX = 0, idleTime = 0, lastT = performance.now();
-  const gl = document.getElementById('gl');
 
-  function onDown(x){ if(!g.play){ isDrag = true; startX = x; idleTime = 0; } }
-  function onMove(x){
-    if(!isDrag || g.play) return;
-    spinY += (x - startX) * 0.022;
-    startX = x;
-    idleTime = 0;
-  }
-  function onUp(){ if(isDrag){ isDrag = false; idleTime = 1.5; } }
+  document.addEventListener('touchstart', e => {
+    if(!g.play && e.target.tagName !== 'BUTTON' && e.touches[0]){
+      isDrag = true; startX = e.touches[0].clientX; idleTime = 0;
+    }
+  }, { passive: true });
 
-  gl.addEventListener('touchstart', e => { if(e.touches[0]) onDown(e.touches[0].clientX); }, { passive: true });
-  window.addEventListener('touchmove', e => { if(e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
-  window.addEventListener('touchend', onUp);
+  document.addEventListener('touchmove', e => {
+    if(isDrag && !g.play && e.touches[0]){
+      spinY += (e.touches[0].clientX - startX) * 0.025;
+      startX = e.touches[0].clientX;
+      idleTime = 0;
+    }
+  }, { passive: true });
 
-  gl.addEventListener('mousedown', e => onDown(e.clientX));
-  window.addEventListener('mousemove', e => onMove(e.clientX));
-  window.addEventListener('mouseup', onUp);
+  document.addEventListener('touchend', () => {
+    if(isDrag){ isDrag = false; idleTime = 1.5; }
+  });
 
+  // 3. Применяем поворот строго ПЕРЕД отрисовкой кадра (до вызова origRender)
   const prevRnd = rnd.render.bind(rnd);
   rnd.render = function(sc, cm){
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
 
-    prevRnd(sc, cm);
-
     if(!g.play){
       if(!isDrag && Math.abs(spinY) > 0.001){
         if(idleTime > 0){
           idleTime -= dt;
         } else {
-          // Плавно возвращаем Венсуса лицом в исходное направление
           spinY = THREE.MathUtils.lerp(spinY, 0, dt * 4.5);
           if(Math.abs(spinY) < 0.01) spinY = 0;
         }
@@ -531,5 +532,7 @@
     } else {
       spinY = 0;
     }
+
+    prevRnd(sc, cm);
   };
 })();
