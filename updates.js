@@ -605,47 +605,29 @@ rnd.render = function(sc, cm){
   setInterval(syncTrims, 400);
 })();
 (function forceRoofPosesAndRescue(){
-  function tick(){
-    requestAnimationFrame(tick);
-    if(!g.play || g.intro > 0) return;
-
-    // 1. Сцена спасения напарника за руки
-    if(g.rescue > 0 && g.victim){
-      const rescuer = g.victim === 'oper' ? vens : oper;
-      const fallen  = g.victim === 'oper' ? oper : vens;
-      const p = 1 - Math.max(0, Math.min(1, g.rescue / 1.5));
-
-      rescuer.g.position.set(fallen.g.position.x, 3.22, 2.85);
-      rescuer.g.rotation.set(0, -Math.PI / 2, p < 0.65 ? -0.95 : -0.15);
-      rescuer.armL.rotation.z = p < 0.65 ? 1.85 : 0.8;
-      rescuer.armR.rotation.z = p < 0.65 ? 1.85 : 0.8;
-
-      fallen.g.rotation.set(0, Math.PI / 2, THREE.MathUtils.lerp(-0.1, -1.4, p));
-      fallen.g.position.set(
-        fallen.g.position.x,
-        THREE.MathUtils.lerp(2.15, 3.25, Math.max(0, (p - 0.2) / 0.8)),
-        THREE.MathUtils.lerp(3.48, 2.35, Math.max(0, (p - 0.3) / 0.7))
-      );
-      fallen.armL.rotation.z = 2.9;
-      fallen.armR.rotation.z = 2.9;
-      return;
+  const lastRender = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    if(g.play && g.intro <= 0){
+      if(g.rescue > 0 && g.victim){
+        const r = g.victim === 'oper' ? vens : oper;
+        const f = g.victim === 'oper' ? oper : vens;
+        const p = 1 - Math.max(0, Math.min(1, g.rescue / 1.5));
+        r.g.position.set(f.g.position.x, 3.25, 2.85);
+        r.g.rotation.set(0, -1.57, p < 0.65 ? -0.95 : -0.15);
+        r.armL.rotation.z = r.armR.rotation.z = p < 0.65 ? 1.85 : 0.8;
+        f.g.rotation.set(0, 1.57, -0.1 - p * 1.3);
+        f.g.position.set(f.g.position.x, 2.15 + p * 1.15, 3.48 - p * 1.1);
+        f.armL.rotation.z = f.armR.rotation.z = 2.9;
+      } else if(g.risk < 95){
+        vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, 1.35, 0.2);
+        oper.g.position.z = THREE.MathUtils.lerp(oper.g.position.z, 2.25, 0.2);
+        [vens, oper].forEach(c => {
+          if(g.pose === 2){ c.g.position.y = 3.65; c.g.rotation.z = -1.52; }
+          if(g.pose === 3){ c.g.position.y = 3.30; c.g.rotation.z = -1.57; }
+        });
+      }
     }
-
-    // 2. Разделяем героев по полосам и держим строго НАД крышей в позах 2 и 3
-    if(g.risk < 95){
-      vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, 1.35, 0.15);
-      oper.g.position.z = THREE.MathUtils.lerp(oper.g.position.z, 2.25, 0.15);
-
-      [vens, oper].forEach(ch => {
-        if(g.pose === 2){
-          ch.g.position.y = 3.58;
-          ch.g.rotation.z = -1.52;
-        } else if(g.pose === 3){
-          ch.g.position.y = 3.24;
-          ch.g.rotation.z = -1.57;
-        }
-      });
-    }
-  }
-  requestAnimationFrame(tick);
+    lastRender(sc, cm);
+  };
 })();
+
