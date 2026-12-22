@@ -551,3 +551,20 @@ rnd.render = function(sc, cm){
     }
   }, 50);
 })();
+(function upgradeSkinDetails(){
+  function outline(m){
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 25), new THREE.LineBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.7 })));
+    return m;
+  }
+
+  [vens, oper, guard].forEach(ch => {
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    ch.trimMat = trimMat;
+
+    // Воротник и пряжка ремня
+    const collar = outline(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.32), trimMat));
+    collar.position.set(0, 1.18, 0);
+    const buckle = outline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.12), trimMat));
+    buckle.position.set(0.24, 0.56, 0);
+    ch.g.add(collar, buckle);
