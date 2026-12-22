@@ -344,3 +344,36 @@
     });
   }, 300);
 })();
+(function addIceVeilPromo(){
+  const pBtn = document.getElementById('promoBtn');
+  if(!pBtn) return;
+
+  const origClick = pBtn.onclick;
+  pBtn.onclick = () => {
+    const code = (prompt('Введи промокод:') || '').trim().toUpperCase();
+    if(!code) return;
+
+    if(code === '#ICEVEIL'){
+      const own = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+      own.add('ice_veil');
+      localStorage.setItem('z_own', JSON.stringify([...own]));
+
+      const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+      sel.v = 'ice_veil';
+      localStorage.setItem('z_inv', JSON.stringify(sel));
+
+      alert('❄️ Промокод активирован! Скин «Ледяная вуаль» получен и надет!');
+      return;
+    }
+
+    if(PROMOS[code] && !save.used.includes(code)){
+      save.coins += PROMOS[code];
+      save.used.push(code);
+      saveGame();
+      if(typeof updLobby === 'function') updLobby();
+      alert(`+${PROMOS[code]} монет!`);
+    } else {
+      alert('Неверный или уже активированный код');
+    }
+  };
+})();
