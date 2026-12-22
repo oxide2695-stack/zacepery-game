@@ -56,22 +56,25 @@
     if(g.play && g.intro <= 0){
       const carX = (3 - g.car) * 9.5;
 
-      // 1. Сцена спасения за руки (когда нажата кнопка ПОМОЧЬ)
+            // 1. Сцена спасения за руки (когда нажата кнопка ПОМОЧЬ)
       if(g.rescue > 0 && g.victim){
         const r = g.victim === 'oper' ? vens : oper;
         const f = g.victim === 'oper' ? oper : vens;
         const p = 1 - Math.max(0, Math.min(1, g.rescue / 1.5));
 
-        r.g.position.set(carX, 2.75, 2.82);
-        r.g.rotation.set(0, -1.57, p < 0.65 ? -0.8 : -0.1);
-        r.legL.rotation.z = r.legR.rotation.z = 1.5;
+        r.g.position.set(carX, 3.12, 2.75);
+        r.g.rotation.set(0, -Math.PI / 2, p < 0.7 ? 0.55 : 0.1);
+        r.legL.rotation.z = r.legR.rotation.z = 1.48;
         if(r.legL.joint) r.legL.joint.rotation.z = r.legR.joint.rotation.z = -1.55;
-        r.armL.rotation.z = r.armR.rotation.z = p < 0.65 ? 1.7 : 0.7;
+        r.armL.rotation.z = r.armR.rotation.z = p < 0.7 ? 1.35 : 0.6;
+        if(r.armL.joint) r.armL.joint.rotation.z = r.armR.joint.rotation.z = 0.1;
 
-        f.g.rotation.set(0, 1.57, -0.15 - p * 1.1);
-        f.g.position.set(carX, 2.1 + p * 1.15, 3.45 - p * 1.15);
-        f.armL.rotation.z = f.armR.rotation.z = 2.85;
+        f.g.rotation.set(0, Math.PI / 2, THREE.MathUtils.lerp(0.05, 0.95, p));
+        f.g.position.set(carX, THREE.MathUtils.lerp(2.15, 3.15, p), THREE.MathUtils.lerp(3.32, 2.45, Math.max(0, (p - 0.35) / 0.65)));
+        f.armL.rotation.z = f.armR.rotation.z = 2.75;
+        if(f.armL.joint) f.armL.joint.rotation.z = f.armR.joint.rotation.z = 0.1;
         cur.clear();
+
       } else if(g.risk < 95){
         // 2. Плавный перебег на другой вагон + обычные позы
         if(g.car !== prevCar){ prevCar = g.car; runT = 1.0; g.pose = 0; }
