@@ -226,3 +226,37 @@
     }
   }, 150);
 })();
+(function fixIceVeilMenu(){
+  setInterval(() => {
+    const sc = document.getElementById('shopScr');
+    const grid = document.getElementById('invGrid');
+    if(!sc || sc.style.display === 'none' || !grid || !grid.firstElementChild) return;
+    if(document.getElementById('iceVeilBtn')) return;
+
+    const own = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+    const sel = JSON.parse(localStorage.getItem('z_inv') || '{"v":"default"}');
+    const has = own.has('ice_veil'), act = sel.v === 'ice_veil';
+
+    const btn = document.createElement('button');
+    btn.id = 'iceVeilBtn';
+    btn.style.cssText = `width:100%;margin-bottom:4px;padding:6px 2px;border-radius:8px;border:1px solid ${act ? '#38bdf8' : '#0284c7'};background:${act ? '#0c4a6e' : '#1e293b'};color:#fff;font-size:10px;font-weight:700`;
+    btn.innerHTML = `❄️ Ледяная вуаль<br><span style="color:#38bdf8">${act ? '✓ Надето' : has ? 'Выбрать' : '2000💎'}</span>`;
+
+    btn.onclick = () => {
+      const curOwn = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+      if(!curOwn.has('ice_veil') && save.coins >= 2000){
+        save.coins -= 2000;
+        curOwn.add('ice_veil');
+        saveGame();
+        localStorage.setItem('z_own', JSON.stringify([...curOwn]));
+      }
+      if(curOwn.has('ice_veil')){
+        const curSel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+        curSel.v = 'ice_veil';
+        localStorage.setItem('z_inv', JSON.stringify(curSel));
+        btn.remove(); // Перерисуется мгновенно в следующем тике
+      }
+    };
+    grid.firstElementChild.appendChild(btn);
+  }, 150);
+})();
