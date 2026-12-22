@@ -133,4 +133,96 @@
     });
   }, 60);
 })();
-ы
+
+(function addIceVeilSkin(){
+  // 1. Создаём 3D-элементы мифического костюма «Ледяная вуаль» (без длинных волос)
+  const iceGlow = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.75, roughness: 0.25 });
+  const deepBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, emissive: 0x1d4ed8, emissiveIntensity: 0.35, roughness: 0.3 });
+  const goldTrim = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.25 });
+
+  const veilGroup = new THREE.Group();
+  // Короткая серебристая стрижка + ледяная диадема
+  const tiara = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 8, 18, Math.PI * 1.2), iceGlow);
+  tiara.rotation.set(Math.PI / 2, 0, -Math.PI * 0.1);
+  tiara.position.set(0.02, 1.46, 0);
+
+  // Острые ледяные наплечники
+  [-0.25, 0.25].forEach(z => {
+    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 6), iceGlow);
+    sh.position.set(0, 1.18, z);
+    sh.rotation.x = z > 0 ? -0.45 : 0.45;
+    veilGroup.add(sh);
+  });
+
+  // Золотой пояс и боковые синие шлейфы-ленты
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.024, 8, 18), goldTrim);
+  belt.rotation.x = Math.PI / 2;
+  belt.scale.set(0.86, 1.25, 1);
+  belt.position.y = 0.62;
+
+  [-0.17, 0.17].forEach(z => {
+    const drape = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.48, 0.03), deepBlue);
+    drape.position.set(-0.04, 0.38, z);
+    drape.rotation.x = z > 0 ? -0.18 : 0.18;
+    drape.rotation.z = 0.15;
+    veilGroup.add(drape);
+  });
+
+  veilGroup.add(tiara, belt);
+  vens.g.add(veilGroup);
+
+  // Светящиеся ледяные перчатки-наручи на руках
+  const bracers = [vens.armL, vens.armR].map(ar => {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.052, 0.22, 12), iceGlow);
+    br.position.y = -0.34;
+    ar.add(br);
+    return br;
+  });
+
+  // 2. Добавляем кнопку покупки «❄️ Ледяная вуаль» в первую колонку инвентаря
+  function injectIceCard(){
+    const grid = document.getElementById('invGrid');
+    if(!grid || !grid.firstElementChild || document.getElementById('iceVeilBtn')) return;
+
+    const own = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+    const sel = JSON.parse(localStorage.getItem('z_inv') || '{"v":"default"}');
+    const has = own.has('ice_veil'), act = sel.v === 'ice_veil';
+
+    const btn = document.createElement('button');
+    btn.id = 'iceVeilBtn';
+    btn.style.cssText = `width:100%;margin-bottom:4px;padding:6px 2px;border-radius:8px;border:1px solid ${act ? '#38bdf8' : '#0284c7'};background:${act ? '#0c4a6e' : '#1e293b'};color:#fff;font-size:10px;font-weight:700`;
+    btn.innerHTML = `❄️ Ледяная вуаль<br><span style="color:#38bdf8">${act ? '✓ Надето' : has ? 'Выбрать' : '2000💎'}</span>`;
+
+    btn.onclick = () => {
+      const curOwn = new Set(JSON.parse(localStorage.getItem('z_own') || '["default","none","g_def","o_def"]'));
+      if(!curOwn.has('ice_veil') && save.coins >= 2000){
+        save.coins -= 2000;
+        curOwn.add('ice_veil');
+        saveGame();
+        localStorage.setItem('z_own', JSON.stringify([...curOwn]));
+      }
+      if(curOwn.has('ice_veil')){
+        const curSel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+        curSel.v = 'ice_veil';
+        localStorage.setItem('z_inv', JSON.stringify(curSel));
+        document.getElementById('shopBtn')?.click();
+      }
+    };
+    grid.firstElementChild.appendChild(btn);
+  }
+
+  document.getElementById('shopBtn')?.addEventListener('click', () => setTimeout(injectIceCard, 20));
+
+  // 3. Применяем цвета и включаем 3D-детали, когда выбран скин «Ледяная вуаль»
+  setInterval(() => {
+    const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+    const active = sel.v === 'ice_veil';
+    veilGroup.visible = active;
+    bracers.forEach(b => b.visible = active);
+    if(active){
+      vens.coatMat.color.setHex(0x1d4ed8);
+      vens.chestMat.color.setHex(0x38bdf8);
+      vens.pantsMat.color.setHex(0x1e3a8a);
+    }
+  }, 150);
+})();
