@@ -604,30 +604,4 @@ rnd.render = function(sc, cm){
   syncTrims();
   setInterval(syncTrims, 400);
 })();
-(function forceRoofPosesAndRescue(){
-  const lastRender = rnd.render.bind(rnd);
-  rnd.render = function(sc, cm){
-    if(g.play && g.intro <= 0){
-      if(g.rescue > 0 && g.victim){
-        const r = g.victim === 'oper' ? vens : oper;
-        const f = g.victim === 'oper' ? oper : vens;
-        const p = 1 - Math.max(0, Math.min(1, g.rescue / 1.5));
-        r.g.position.set(f.g.position.x, 3.25, 2.85);
-        r.g.rotation.set(0, -1.57, p < 0.65 ? -0.95 : -0.15);
-        r.armL.rotation.z = r.armR.rotation.z = p < 0.65 ? 1.85 : 0.8;
-        f.g.rotation.set(0, 1.57, -0.1 - p * 1.3);
-        f.g.position.set(f.g.position.x, 2.15 + p * 1.15, 3.48 - p * 1.1);
-        f.armL.rotation.z = f.armR.rotation.z = 2.9;
-      } else if(g.risk < 95){
-        vens.g.position.z = THREE.MathUtils.lerp(vens.g.position.z, 1.35, 0.2);
-        oper.g.position.z = THREE.MathUtils.lerp(oper.g.position.z, 2.25, 0.2);
-        [vens, oper].forEach(c => {
-          if(g.pose === 2){ c.g.position.y = 3.65; c.g.rotation.z = -1.52; }
-          if(g.pose === 3){ c.g.position.y = 3.30; c.g.rotation.z = -1.57; }
-        });
-      }
-    }
-    lastRender(sc, cm);
-  };
-})();
 
