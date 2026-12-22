@@ -1,205 +1,109 @@
-(function initCrispSkins(){
-  // 1. 3D-капюшон и чёрная маска-балаклава для скина «Классика»
-  const stealthM = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.7 });
-  const maskM = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.85 });
+(function rebuildDetailedSkins(){
+  // Прячем базовые волосы и визор, чтобы не торчали сквозь капюшон или бинты
+  const baseHeadParts = vens.g.children.filter(c => c.isMesh && c.position.y > 1.3);
 
-  const classicGear = new THREE.Group();
-  // Объёмный чёрный капюшон поверх головы
-  const hood = new THREE.Mesh(new THREE.SphereGeometry(0.182, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.68), stealthM);
-  hood.position.set(-0.015, 1.38, 0);
-  hood.rotation.z = 0.15;
-  // Чёрная маска на нижнюю половину лица (оставляет открытой полосу глаз)
-  const mask = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.145, 0.13, 16), maskM);
-  mask.scale.set(0.96, 1, 0.92);
-  mask.position.set(0.01, 1.31, 0);
-  classicGear.add(hood, mask);
-  vens.g.add(classicGear);
-
-  // 2. Генератор сверхчётких текстур (512x512, НОЛЬ размытия: NearestFilter + без мипмапов)
-  function crispTex(drawFn){
-    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-    const ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
-    drawFn(ctx);
-    const t = new THREE.CanvasTexture(c);
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.NearestFilter;
-    t.generateMipmaps = false;
-    t.needsUpdate = true;
-    return t;
-  }
-
-  // Текстуры для фулл-чёрной «Классики» (угольно-чёрная ткань + графитовые швы, карманы и наколенники)
-  const clsCoat = crispTex(ctx => {
-    ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#334155'; ctx.lineWidth = 6;
-    ctx.strokeRect(4, 4, 504, 504);
-    ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(256, 420); ctx.stroke(); // Молния
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(68, 130, 135, 110); ctx.strokeRect(68, 130, 135, 110);   // Левый карман
-    ctx.fillRect(309, 130, 135, 110); ctx.strokeRect(309, 130, 135, 110); // Правый карман
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(0, 420, 512, 92); ctx.strokeRect(0, 420, 512, 92);       // Чёрный пояс
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(216, 432, 80, 68); ctx.strokeRect(216, 432, 80, 68);     // Тёмно-стальная пряжка
-  });
-
-  const clsPants = crispTex(ctx => {
-    ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#334155'; ctx.lineWidth = 6;
-    ctx.strokeRect(4, 4, 504, 504);
-    // Тактические карманы и наколенники
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(36, 90, 60, 140); ctx.strokeRect(36, 90, 60, 140);
-    ctx.fillRect(416, 90, 60, 140); ctx.strokeRect(416, 90, 60, 140);
-    ctx.fillRect(156, 195, 200, 120); ctx.strokeRect(156, 195, 200, 120);
-  });
-
-  setInterval(() => {
-    const v = JSON.parse(localStorage.getItem('z_inv') || '{}').v || 'default';
-    const isCls = v === 'default';
-    classicGear.visible = isCls;
-    if(isCls && vens.coatMat.map !== clsCoat){
-      vens.coatMat.color.setHex(0xffffff);
-      vens.pantsMat.color.setHex(0xffffff);
-      vens.coatMat.map = clsCoat; vens.coatMat.needsUpdate = true;
-      vens.pantsMat.map = clsPants; vens.pantsMat.needsUpdate = true;
-    }
-  }, 150);
-})();
-(function addLegendaryThreeSkins(){
   function hdTex(fn){
     const c = document.createElement('canvas'); c.width = 512; c.height = 512;
-    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-    fn(ctx);
+    const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; fn(ctx);
     const t = new THREE.CanvasTexture(c);
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
     t.needsUpdate = true; return t;
   }
 
-  // --- 1. Текстуры для «🔥 Огненный» (обугленные чёрные бинты + пылающая лава) ---
-  const fireTex = hdTex(ctx => {
-    const g = ctx.createLinearGradient(0, 0, 512, 512);
-    g.addColorStop(0, '#f97316'); g.addColorStop(0.5, '#facc15'); g.addColorStop(1, '#ea580c');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-    ctx.fillStyle = '#090d16'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 4;
-    for(let y = -120; y < 620; y += 64){
-      ctx.save(); ctx.translate(256, y); ctx.rotate(0.26);
-      ctx.fillRect(-320, -16, 640, 32); ctx.strokeRect(-320, -16, 640, 32);
-      ctx.rotate(-0.52);
-      ctx.fillRect(-320, -14, 640, 28); ctx.strokeRect(-320, -14, 640, 28);
-      ctx.restore();
-    }
-  });
+  // Рельефная текстура бинтов с тенями и контурами
+  function bandageTex(bg, band1, band2, line){
+    return hdTex(ctx => {
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = line; ctx.lineWidth = 4;
+      for(let y = -60; y < 580; y += 34){
+        ctx.save(); ctx.translate(256, y); ctx.rotate((y % 68 === 0 ? 1 : -1) * 0.14);
+        ctx.fillStyle = (y % 68 === 0) ? band1 : band2;
+        ctx.fillRect(-320, -14, 640, 28); ctx.strokeRect(-320, -14, 640, 28);
+        ctx.restore();
+      }
+    });
+  }
 
-  // --- 2. Текстуры для «🤖 Киберпанк» (чёрный бомбер, белый знак спереди, золотая корона сзади) ---
-  const cyberCoat = hdTex(ctx => {
-    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#334155'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 504, 504);
-    // Серая вставка майки по центру + белый кибер-символ на груди
-    ctx.fillStyle = '#475569'; ctx.fillRect(216, 20, 80, 420);
-    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 10;
-    ctx.beginPath(); ctx.arc(135, 220, 46, 0, Math.PI * 2); ctx.moveTo(135, 145); ctx.lineTo(135, 310); ctx.moveTo(85, 220); ctx.lineTo(185, 220); ctx.stroke();
-    // Золотая корона на спине (левая/правая область развёртки цилиндра)
-    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(350, 260); ctx.lineTo(340, 185); ctx.lineTo(375, 220); ctx.lineTo(405, 175); ctx.lineTo(435, 220); ctx.lineTo(470, 185); ctx.lineTo(460, 260); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // Жёлтые неон-полосы на плечах и манжетах
-    ctx.fillStyle = '#facc15'; ctx.fillRect(20, 35, 70, 16); ctx.fillRect(422, 35, 70, 16);
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 435, 512, 77); ctx.strokeRect(0, 435, 512, 77);
-  });
-
-  const cyberPants = hdTex(ctx => {
+  const fireT = bandageTex('#ea580c', '#090d16', '#18181b', '#facc15');
+  const mummyT = bandageTex('#854d0e', '#fef08a', '#facc15', '#422006');
+  const clsT = bandageTex('#020617', '#0f172a', '#1e293b', '#475569');
+  const cybT = hdTex(ctx => {
     ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#334155'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 504, 504);
-    ctx.fillStyle = '#1e293b'; ctx.fillRect(140, 180, 232, 140); ctx.strokeRect(140, 180, 232, 140);
-    ctx.fillStyle = '#facc15'; ctx.fillRect(30, 450, 60, 22); ctx.fillRect(422, 450, 60, 22);
+    ctx.fillStyle = '#334155'; ctx.fillRect(190, 0, 132, 430);
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(125, 220, 42, 0, 6.28); ctx.moveTo(125, 150); ctx.lineTo(125, 300); ctx.stroke();
+    ctx.fillStyle = '#facc15'; ctx.fillRect(0, 430, 512, 24);
   });
 
-  // --- 3. Текстуры для «🏺 Жёлтая мумия» (песочно-золотые бинты с чёткими тенями) ---
-  const mummyTex = hdTex(ctx => {
-    ctx.fillStyle = '#ca8a04'; ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = '#422006'; ctx.lineWidth = 5;
-    const cols = ['#fef08a', '#facc15', '#eab308', '#fde047'];
-    for(let i = 0; i < 16; i++){
-      ctx.save(); ctx.translate(256, i * 36 - 20); ctx.rotate((i % 2 === 0 ? 1 : -1) * 0.16);
-      ctx.fillStyle = cols[i % cols.length];
-      ctx.fillRect(-320, -15, 640, 30); ctx.strokeRect(-320, -15, 640, 30);
-      ctx.restore();
-    }
-  });
+  // 3D-элементы для всех 4 образов
+  const gCls = new THREE.Group(), gFire = new THREE.Group(), gCyb = new THREE.Group(), gMum = new THREE.Group();
+  const mk = (geo, col, em=0) => new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: em, emissiveIntensity: em ? 1 : 0 }));
 
-  // --- 3D-детали головы и кибер-руки для этих трёх скинов ---
-  const fireHead = new THREE.Group();
-  const fWrap = new THREE.Mesh(new THREE.SphereGeometry(0.162, 16, 14), new THREE.MeshStandardMaterial({ map: fireTex }));
-  fWrap.scale.set(0.95, 1.08, 0.92); fWrap.position.y = 1.36;
-  const flames = [0, 1, 2, 3, 4].map(i => {
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 6), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xfacc15 : 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.1 }));
-    fl.position.set((i - 2) * 0.03, 1.54, ((i % 3) - 1) * 0.03);
-    fireHead.add(fl); return fl;
-  });
-  fireHead.add(fWrap);
+  // Классика: капюшон + чёрная балаклава (без белых волос!)
+  const hood = mk(new THREE.SphereGeometry(0.185, 16, 14, 0, 6.28, 0, 2.1), 0x090d16); hood.position.set(-0.015, 1.38, 0);
+  const mask = mk(new THREE.CylinderGeometry(0.16, 0.145, 0.14, 16), 0x020617); mask.position.set(0.01, 1.31, 0);
+  gCls.add(hood, mask);
 
-  const cyberHead = new THREE.Group();
-  const pinkHair = new THREE.Mesh(new THREE.SphereGeometry(0.168, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 }));
-  pinkHair.position.set(-0.01, 1.38, 0);
-  const jawGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.145, 0.09, 16, 1, true, -1.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.8 }));
-  jawGuard.position.set(0.01, 1.28, 0);
-  cyberHead.add(pinkHair, jawGuard);
+  // Огненный: забинтованная голова + 3D-языки пламени на макушке
+  const fHead = new THREE.Mesh(new THREE.SphereGeometry(0.168, 16, 14), new THREE.MeshStandardMaterial({ map: fireT })); fHead.position.y = 1.36;
+  const flms = [-0.05, 0, 0.05].map(z => { const f = mk(new THREE.ConeGeometry(0.065, 0.24, 6), 0xf97316, 0xea580c); f.position.set(0, 1.54, z); gFire.add(f); return f; });
+  gFire.add(fHead);
 
-  const mummyHead = new THREE.Group();
-  const mWrap = new THREE.Mesh(new THREE.SphereGeometry(0.164, 16, 14), new THREE.MeshStandardMaterial({ map: mummyTex }));
-  mWrap.scale.set(0.95, 1.08, 0.92); mWrap.position.y = 1.36;
-  [-0.055, 0.055].forEach(z => {
-    const glEye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.3 }));
-    glEye.position.set(0.152, 1.39, z); mummyHead.add(glEye);
-  });
-  mummyHead.add(mWrap);
+  // Киберпанк: розовая причёска + золотая 3D-корона на спине + неон-плечи
+  const pHair = mk(new THREE.SphereGeometry(0.17, 16, 14, 0, 6.28, 0, 1.8), 0xf472b6); pHair.position.set(-0.01, 1.38, 0);
+  const crown = mk(new THREE.BoxGeometry(0.04, 0.16, 0.22), 0xfacc15, 0xca8a04); crown.position.set(-0.17, 0.94, 0);
+  gCyb.add(pHair, crown);
 
-  vens.g.add(fireHead, cyberHead, mummyHead);
+  // Жёлтая мумия: обмотанная голова + светящиеся глаза + объёмные бинты на груди
+  const mHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 14), new THREE.MeshStandardMaterial({ map: mummyT })); mHead.position.y = 1.36;
+  [-0.055, 0.055].forEach(z => { const e = mk(new THREE.SphereGeometry(0.024, 8, 8), 0xfef08a, 0xfacc15); e.position.set(0.155, 1.39, z); gMum.add(e); });
+  [0.75, 0.92, 1.08].forEach(y => { const b = mk(new THREE.TorusGeometry(0.175, 0.022, 8, 16), 0xfacc15); b.rotation.x = 1.57; b.scale.set(0.86, 1.28, 1); b.position.y = y; gMum.add(b); });
+  gMum.add(mHead);
 
-  // Переименовываем карточку OXIDE в инвентаре на «🏺 Жёлтая мумия»
+  vens.g.add(gCls, gFire, gCyb, gMum);
+  const fMat = new THREE.MeshStandardMaterial({ map: fireT });
+  const mMat = new THREE.MeshStandardMaterial({ map: mummyT });
+  const cMat = new THREE.MeshStandardMaterial({ map: clsT });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 });
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.5 });
+
+  let lastV = '';
   setInterval(() => {
     document.querySelectorAll('#pGrid button').forEach(b => {
       if(b.innerHTML.includes('OXIDE')) b.innerHTML = b.innerHTML.replace('OXIDE ⚡', '🏺 Жёлтая мумия');
     });
-  }, 200);
 
-  const chromeM = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 });
-  const skinDefM = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.5 });
-
-  let prevKey = '';
-  setInterval(() => {
     const v = JSON.parse(localStorage.getItem('z_inv') || '{}').v || 'default';
-    fireHead.visible = v === 'fire';
-    cyberHead.visible = v === 'cyber';
-    mummyHead.visible = v === 'oxide';
+    gCls.visible = v === 'default';
+    gFire.visible = v === 'fire';
+    gCyb.visible = v === 'cyber';
+    gMum.visible = v === 'oxide';
+
+    // Прячем белую шапку волос на голове, когда надет капюшон или любая из мумий
+    const hideHair = (v === 'default' || v === 'fire' || v === 'oxide');
+    baseHeadParts.forEach(p => { if(p.geometry && p.geometry.type === 'SphereGeometry' && p.position.y > 1.36) p.visible = !hideHair; });
 
     if(v === 'fire'){
-      const t = performance.now() * 0.012;
-      flames.forEach((fl, i) => { fl.scale.y = 0.85 + Math.sin(t + i * 1.7) * 0.35; });
+      const t = performance.now() * 0.015;
+      flms.forEach((f, i) => f.scale.y = 0.85 + Math.sin(t + i * 2) * 0.35);
     }
 
-    if(v === prevKey) return;
-    prevKey = v;
+    if(v === lastV) return;
+    lastV = v;
 
-    // Хромированная кибер-рука для Киберпанка
-    if(vens.armL && vens.armL.subJoint){
-      vens.armL.subJoint.children.forEach(m => { if(m.isMesh) m.material = (v === 'cyber') ? chromeM : skinDefM; });
-    }
+    // Красим предплечья и кисти (чтобы у мумий и классики не торчали голые телесные руки)
+    [vens.armL, vens.armR].forEach((ar, idx) => {
+      if(ar && ar.subJoint) ar.subJoint.children.forEach(m => {
+        if(!m.isMesh) return;
+        m.material = v === 'fire' ? fMat : v === 'oxide' ? mMat : v === 'default' ? cMat : (v === 'cyber' && idx === 0) ? chrome : skinM;
+      });
+    });
 
-    if(v === 'fire'){
+    const mapSet = v === 'default' ? [clsT, clsT] : v === 'fire' ? [fireT, fireT] : v === 'cyber' ? [cybT, clsT] : v === 'oxide' ? [mummyT, mummyT] : null;
+    if(mapSet){
       vens.coatMat.color.setHex(0xffffff); vens.pantsMat.color.setHex(0xffffff);
-      vens.coatMat.map = fireTex; vens.pantsMat.map = fireTex;
-      vens.coatMat.needsUpdate = true; vens.pantsMat.needsUpdate = true;
-    } else if(v === 'cyber'){
-      vens.coatMat.color.setHex(0xffffff); vens.pantsMat.color.setHex(0xffffff);
-      vens.coatMat.map = cyberCoat; vens.pantsMat.map = cyberPants;
-      vens.coatMat.needsUpdate = true; vens.pantsMat.needsUpdate = true;
-    } else if(v === 'oxide'){
-      vens.coatMat.color.setHex(0xffffff); vens.pantsMat.color.setHex(0xffffff);
-      vens.coatMat.map = mummyTex; vens.pantsMat.map = mummyTex;
-      vens.coatMat.needsUpdate = true; vens.pantsMat.needsUpdate = true;
+      vens.coatMat.map = mapSet[0]; vens.coatMat.needsUpdate = true;
+      vens.pantsMat.map = mapSet[1]; vens.pantsMat.needsUpdate = true;
     }
   }, 120);
 })();
