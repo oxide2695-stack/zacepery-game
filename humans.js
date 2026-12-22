@@ -115,3 +115,52 @@
     prevRnd(sc, cm);
   };
 })();
+(function smoothPoseTransitions(){
+  const st = new Map();
+  let lastT = performance.now();
+
+  const origRender = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if(g.play && g.intro <= 0){
+      const k = Math.min(1, dt * 11);
+      [vens, oper].forEach(ch => {
+        if(!st.has(ch)) st.set(ch, {
+          py: ch.g.position.y, rz: ch.g.rotation.z,
+          lL: ch.legL.rotation.z, lR: ch.legR.rotation.z,
+          aL: ch.armL.rotation.z, aR: ch.armR.rotation.z,
+          kL: ch.legL.joint ? ch.legL.joint.rotation.z : 0,
+          kR: ch.legR.joint ? ch.legR.joint.rotation.z : 0
+        });
+        const cur = st.get(ch);
+        cur.py = THREE.MathUtils.lerp(cur.py, ch.g.position.y, k);
+        cur.rz = THREE.MathUtils.lerp(cur.rz, ch.g.rotation.z, k);
+        cur.lL = THREE.MathUtils.lerp(cur.lL, ch.legL.rotation.z, k);
+        cur.lR = THREE.MathUtils.lerp(cur.lR, ch.legR.rotation.z, k);
+        cur.aL = THREE.MathUtils.lerp(cur.aL, ch.armL.rotation.z, k);
+        cur.aR = THREE.MathUtils.lerp(cur.aR, ch.armR.rotation.z, k);
+
+        ch.g.position.y = cur.py;
+        ch.g.rotation.z = cur.rz;
+        ch.legL.rotation.z = cur.lL;
+        ch.legR.rotation.z = cur.lR;
+        ch.armL.rotation.z = cur.aL;
+        ch.armR.rotation.z = cur.aR;
+
+        if(ch.legL.joint && ch.legR.joint){
+          cur.kL = THREE.MathUtils.lerp(cur.kL, ch.legL.joint.rotation.z, k);
+          cur.kR = THREE.MathUtils.lerp(cur.kR, ch.legR.joint.rotation.z, k);
+          ch.legL.joint.rotation.z = cur.kL;
+          ch.legR.joint.rotation.z = cur.kR;
+        }
+      });
+    } else {
+      st.clear();
+    }
+
+    origRender(sc, cm);
+  };
+})();
