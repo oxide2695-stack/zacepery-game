@@ -153,3 +153,53 @@
     baseRnd(sc, cm);
   };
 })();
+(function hardFixCityAndOppTrain(){
+  // Разворачиваем встречный поезд фарами навстречу (справа налево, в сторону игрока)
+  oppTrain.rotation.y = Math.PI;
+  let oppX = 140;
+
+  // Защищаем цвета скинов из инвентаря от перезаписи в updates.js / applyTheme
+  const vSkins = {
+    default: [0x2563eb, 0xf8fafc, 0x1e293b],
+    fire:    [0x18181b, 0xf97316, 0x451a03],
+    cyber:   [0x3b0764, 0x06b6d4, 0x0f172a],
+    oxide:   [0x090d16, 0xfacc15, 0x171717]
+  };
+  const oSkins = {
+    o_def:  [0xdc2626, 0x1e293b],
+    o_cam:  [0x4d7c0f, 0x1a2e05],
+    o_neon: [0x9333ea, 0x06b6d4],
+    o_pro:  [0xf8fafc, 0x0f172a]
+  };
+
+  setInterval(() => {
+    try {
+      const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
+      const v = vSkins[sel.v];
+      if(v){
+        vens.coatMat.color.setHex(v[0]);
+        vens.chestMat.color.setHex(v[1]);
+        vens.pantsMat.color.setHex(v[2]);
+      }
+      const o = oSkins[sel.o];
+      if(o){
+        oper.coatMat.color.setHex(o[0]);
+        oper.chestMat.color.setHex(o[1]);
+      }
+    } catch(e){}
+  }, 200);
+
+  // Двигаем встречный поезд строго НАВСТРЕЧУ (справа налево) со скоростью основного поезда
+  const wrapRnd = rnd.render.bind(rnd);
+  let lastT = performance.now();
+  rnd.render = function(sc, cm){
+    const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if(g.play && g.intro <= 0){
+      const move = g.spd * dt * 0.25;
+      oppX -= move * 2.0; // Сближение на скорости поезда + встречный ход
+      if(oppX < -150) oppX = 160;
+      oppTrain.position.x = oppX;
+    }
+    wrapRnd(sc, cm);
+  };
+})();
