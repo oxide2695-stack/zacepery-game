@@ -154,11 +154,9 @@
   };
 })();
 (function hardFixCityAndOppTrain(){
-  // Разворачиваем встречный поезд фарами навстречу (справа налево, в сторону игрока)
-  oppTrain.rotation.y = Math.PI;
-  let oppX = 140;
+  oppTrain.rotation.y = 0; // Убираем инверсию осей, чтобы вагоны не выгибало в обратную сторону!
+  let oppX = 145;
 
-  // Защищаем цвета скинов из инвентаря от перезаписи в updates.js / applyTheme
   const vSkins = {
     default: [0x2563eb, 0xf8fafc, 0x1e293b],
     fire:    [0x18181b, 0xf97316, 0x451a03],
@@ -176,30 +174,38 @@
     try {
       const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
       const v = vSkins[sel.v];
-      if(v){
-        vens.coatMat.color.setHex(v[0]);
-        vens.chestMat.color.setHex(v[1]);
-        vens.pantsMat.color.setHex(v[2]);
-      }
+      if(v){ vens.coatMat.color.setHex(v[0]); vens.chestMat.color.setHex(v[1]); vens.pantsMat.color.setHex(v[2]); }
       const o = oSkins[sel.o];
-      if(o){
-        oper.coatMat.color.setHex(o[0]);
-        oper.chestMat.color.setHex(o[1]);
-      }
+      if(o){ oper.coatMat.color.setHex(o[0]); oper.chestMat.color.setHex(o[1]); }
     } catch(e){}
   }, 200);
 
-  // Двигаем встречный поезд строго НАВСТРЕЧУ (справа налево) со скоростью основного поезда
   const wrapRnd = rnd.render.bind(rnd);
-  let lastT = performance.now();
+  let lastT = performance.now(), distT = 0;
+
   rnd.render = function(sc, cm){
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if(g.play && g.intro <= 0){
+      const carX = (3 - g.car) * 9.5;
       const move = g.spd * dt * 0.25;
-      oppX -= move * 2.0; // Сближение на скорости поезда + встречный ход
+      distT += move;
+
+      // Считаем ту же самую кривую поворота рельсов, чтобы встречный поезд ехал строго по своей колее
+      const curveVal = Math.sin(distT * 0.011);
+      const curveZ = x => Math.pow((x - carX) * 0.042, 2) * curveVal * 3.8;
+      const curveAng = x => -Math.atan(2 * (x - carX) * 0.042 * 0.042 * curveVal * 3.8);
+
+      oppX -= move * 2.0; // Летит строго навстречу (справа налево)
       if(oppX < -150) oppX = 160;
       oppTrain.position.x = oppX;
+
+      oppTrain.children.forEach((w, i) => {
+        const wx = oppX + (2 - i) * 9.5;
+        w.position.z = curveZ(wx);
+        w.rotation.y = curveAng(wx);
+      });
     }
     wrapRnd(sc, cm);
   };
 })();
+
