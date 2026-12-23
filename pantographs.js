@@ -56,7 +56,20 @@
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if(g.play && g.intro <= 0){
       const move = g.spd * dt * 0.25;
-      poles.forEach(p => { p.position.x -= move; if(p.position.x < -140) p.position.x += 288; });
+            poles.forEach(p => {
+        p.position.x -= move;
+        if(p.position.x < -140) p.position.x += 288;
+        let bestT = null, minD = 999;
+        for(let i = 0; i < ties.length; i += 2){
+          const d = Math.abs(ties[i].position.x - p.position.x);
+          if(d < minD){ minD = d; bestT = ties[i]; }
+        }
+        if(bestT){
+          p.position.z = bestT.position.z + 2.5;
+          p.rotation.y = bestT.rotation.y;
+        }
+      });
+      
 
       spTimer -= dt;
       if(spTimer <= 0 && g.spd > 40){
