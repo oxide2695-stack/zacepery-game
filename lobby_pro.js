@@ -130,3 +130,85 @@
     }
   }, 150);
 })();
+(function addCabinPainting(){
+  const artGrp = new THREE.Group();
+  artGrp.position.set(0, 30, 0);
+  scn.add(artGrp);
+
+  // Рисуем пейзаж: горный закат, сосны и уходящая вдаль железная дорога
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 340;
+  const ctx = c.getContext('2d');
+
+  const sky = ctx.createLinearGradient(0, 0, 0, 230);
+  sky.addColorStop(0, '#0f172a');
+  sky.addColorStop(0.45, '#3b0764');
+  sky.addColorStop(0.8, '#ea580c');
+  sky.addColorStop(1, '#fde047');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 512, 340);
+
+  // Заходящее солнце с мягким ореолом
+  ctx.fillStyle = '#fef9c3';
+  ctx.beginPath(); ctx.arc(256, 185, 36, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.22)';
+  ctx.beginPath(); ctx.arc(256, 185, 56, 0, Math.PI * 2); ctx.fill();
+
+  // Силуэты гор
+  ctx.fillStyle = '#1e1b4b';
+  ctx.beginPath();
+  ctx.moveTo(0, 220); ctx.lineTo(95, 135); ctx.lineTo(190, 195);
+  ctx.lineTo(310, 120); ctx.lineTo(420, 185); ctx.lineTo(512, 145);
+  ctx.lineTo(512, 240); ctx.lineTo(0, 240); ctx.closePath(); ctx.fill();
+
+  // Насыпь, шпалы и блестящие на закате рельсы
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 225, 512, 115);
+
+  ctx.strokeStyle = '#78350f'; ctx.lineWidth = 4;
+  for(let i = 0; i < 14; i++){
+    const t = i / 14;
+    const y = 230 + t * t * 108;
+    const w = 14 + t * t * 190;
+    ctx.beginPath(); ctx.moveTo(256 - w, y); ctx.lineTo(256 + w, y); ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(248, 226); ctx.lineTo(110, 340);
+  ctx.moveTo(264, 226); ctx.lineTo(402, 340);
+  ctx.stroke();
+
+  // Сосны по краям полотна
+  ctx.fillStyle = '#020617';
+  [25, 58, 92, 425, 460, 490].forEach((tx, idx) => {
+    const h = 55 + (idx % 3) * 18;
+    ctx.beginPath();
+    ctx.moveTo(tx, 232 - h); ctx.lineTo(tx - 18, 232); ctx.lineTo(tx + 18, 232);
+    ctx.closePath(); ctx.fill();
+  });
+
+  const artTex = new THREE.CanvasTexture(c);
+  artTex.needsUpdate = true;
+
+  // Объёмная 3D-рама с золотым кантом над кроватью
+  const pic = new THREE.Group();
+  const woodFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 1.32, 1.92),
+    new THREE.MeshStandardMaterial({ color: 0x3f1d0b, roughness: 0.55 })
+  );
+  const goldTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.09, 1.16, 1.76),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.3 })
+  );
+  const canvasMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.10, 1.08, 1.68),
+    new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.45 })
+  );
+
+  pic.add(woodFrame, goldTrim, canvasMesh);
+  pic.position.set(-3.76, 2.15, 0.65);
+  artGrp.add(pic);
+
+  setInterval(() => { artGrp.visible = !g.play; }, 150);
+})();
