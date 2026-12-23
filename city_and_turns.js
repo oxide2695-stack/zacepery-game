@@ -154,8 +154,16 @@
   };
 })();
 (function hardFixCityAndOppTrain(){
-  oppTrain.rotation.y = 0; // Убираем инверсию осей, чтобы вагоны не выгибало в обратную сторону!
+  oppTrain.rotation.y = 0;
   let oppX = 145;
+
+  // Находим серые арки-препятствия («недо-туннели») из updates.js и прячем их
+  const obsArr = [];
+  scn.children.forEach(o => {
+    if(o.isGroup && o.children.length === 3 && o.children[0].geometry && o.children[0].geometry.parameters && o.children[0].geometry.parameters.height === 4.2){
+      obsArr.push(o);
+    }
+  });
 
   const vSkins = {
     default: [0x2563eb, 0xf8fafc, 0x1e293b],
@@ -171,6 +179,11 @@
   };
 
   setInterval(() => {
+    // Скрываем серые арки-кубики
+    obsArr.forEach(o => o.visible = false);
+    const warn = document.getElementById('obsWarn');
+    if(warn) warn.style.display = 'none';
+
     try {
       const sel = JSON.parse(localStorage.getItem('z_inv') || '{}');
       const v = vSkins[sel.v];
@@ -178,34 +191,35 @@
       const o = oSkins[sel.o];
       if(o){ oper.coatMat.color.setHex(o[0]); oper.chestMat.color.setHex(o[1]); }
     } catch(e){}
-  }, 200);
+  }, 150);
 
+  // Ставим каждый вагон встречного поезда строго по геометрии соседней рельсовой колеи (z = -1.8)
   const wrapRnd = rnd.render.bind(rnd);
-  let lastT = performance.now(), distT = 0;
+  let lastT = performance.now();
 
   rnd.render = function(sc, cm){
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if(g.play && g.intro <= 0){
-      const carX = (3 - g.car) * 9.5;
       const move = g.spd * dt * 0.25;
-      distT += move;
-
-      // Считаем ту же самую кривую поворота рельсов, чтобы встречный поезд ехал строго по своей колее
-      const curveVal = Math.sin(distT * 0.011);
-      const curveZ = x => Math.pow((x - carX) * 0.042, 2) * curveVal * 3.8;
-      const curveAng = x => -Math.atan(2 * (x - carX) * 0.042 * 0.042 * curveVal * 3.8);
-
-      oppX -= move * 2.0; // Летит строго навстречу (справа налево)
+      oppX -= move * 2.0; // Встречное движение справа налево
       if(oppX < -150) oppX = 160;
       oppTrain.position.x = oppX;
+      oppTrain.position.z = -1.8;
 
+      // Берём точный изгиб от соседних шпал (ties), которые лежат строго на колее -1.8!
       oppTrain.children.forEach((w, i) => {
         const wx = oppX + (2 - i) * 9.5;
-        w.position.z = curveZ(wx);
-        w.rotation.y = curveAng(wx);
+        let bestTie = null, minD = 999;
+        for(let k = 1; k < ties.length; k += 2){
+          const d = Math.abs(ties[k].position.x - wx);
+          if(d < minD){ minD = d; bestTie = ties[k]; }
+        }
+        if(bestTie){
+          w.position.z = bestTie.position.z + 1.8; // Смещение относительно oppTrain.position.z (-1.8)
+          w.rotation.y = bestTie.rotation.y;
+        }
       });
     }
     wrapRnd(sc, cm);
   };
 })();
-
