@@ -157,7 +157,6 @@
   oppTrain.rotation.y = 0;
   let oppX = 145;
 
-  // Находим серые арки-препятствия («недо-туннели») из updates.js и прячем их
   const obsArr = [];
   scn.children.forEach(o => {
     if(o.isGroup && o.children.length === 3 && o.children[0].geometry && o.children[0].geometry.parameters && o.children[0].geometry.parameters.height === 4.2){
@@ -179,8 +178,7 @@
   };
 
   setInterval(() => {
-    // Скрываем серые арки-кубики
-    obsArr.forEach(o => o.visible = false);
+    obsArr.forEach(o => { o.visible = false; });
     const warn = document.getElementById('obsWarn');
     if(warn) warn.style.display = 'none';
 
@@ -193,7 +191,6 @@
     } catch(e){}
   }, 150);
 
-  // Ставим каждый вагон встречного поезда строго по геометрии соседней рельсовой колеи (z = -1.8)
   const wrapRnd = rnd.render.bind(rnd);
   let lastT = performance.now();
 
@@ -201,12 +198,11 @@
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if(g.play && g.intro <= 0){
       const move = g.spd * dt * 0.25;
-      oppX -= move * 2.0; // Встречное движение справа налево
+      oppX -= move * 2.0;
       if(oppX < -150) oppX = 160;
       oppTrain.position.x = oppX;
       oppTrain.position.z = -1.8;
 
-      // Берём точный изгиб от соседних шпал (ties), которые лежат строго на колее -1.8!
       oppTrain.children.forEach((w, i) => {
         const wx = oppX + (2 - i) * 9.5;
         let bestTie = null, minD = 999;
@@ -215,7 +211,7 @@
           if(d < minD){ minD = d; bestTie = ties[k]; }
         }
         if(bestTie){
-          w.position.z = bestTie.position.z + 1.8; // Смещение относительно oppTrain.position.z (-1.8)
+          w.position.z = bestTie.position.z + 1.8;
           w.rotation.y = bestTie.rotation.y;
         }
       });
