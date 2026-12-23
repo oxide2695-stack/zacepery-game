@@ -70,3 +70,63 @@
     prevRnd(sc, cm);
   };
 })();
+(function upgradeSoftRoomLighting(){
+  // 1. Включаем мягкие тени и кинематографическую тональную компрессию света
+  rnd.shadowMap.enabled = true;
+  rnd.shadowMap.type = THREE.PCFSoftShadowMap;
+  rnd.toneMapping = THREE.ACESFilmicToneMapping;
+  rnd.toneMappingExposure = 1.05;
+
+  const lightGrp = new THREE.Group();
+  lightGrp.position.set(0, 30, 0);
+  scn.add(lightGrp);
+
+  // 2. Потолочный светильник с тёплым абажуром и мягким рассеянным светом
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+  cord.position.set(0, 3.6, -0.3);
+  const shade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.42, 0.24, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, side: THREE.DoubleSide, roughness: 0.7 })
+  );
+  shade.position.set(0, 3.25, -0.3);
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.09, 12, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.6 })
+  );
+  bulb.position.set(0, 3.22, -0.3);
+  lightGrp.add(cord, shade, bulb);
+
+  // Главный мягкий тёплый источник света в центре комнаты
+  const ceilLight = new THREE.PointLight(0xffb74d, 1.35, 11, 1.6);
+  ceilLight.position.set(0, 3.12, -0.3);
+  ceilLight.castShadow = true;
+  ceilLight.shadow.mapSize.set(1024, 1024);
+  ceilLight.shadow.bias = -0.001;
+  lightGrp.add(ceilLight);
+
+  // Прохладный мягкий свет от окна для объёма теней
+  const winLight = new THREE.PointLight(0x7dd3fc, 0.65, 8, 1.5);
+  winLight.position.set(-1.3, 2.3, -2.8);
+  lightGrp.add(winLight);
+
+  // Включаем тени на всех объектах внутри домика и у персонажей
+  scn.traverse(o => {
+    if(o.isMesh && o.parent && o.parent.position.y >= 29){
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  [vens, oper].forEach(ch => ch.g.traverse(o => { if(o.isMesh) o.castShadow = true; }));
+
+  // 3. Приглушаем уличное солнце в лобби и возвращаем его при старте заезда
+  const amb = scn.children.find(c => c.isAmbientLight);
+  setInterval(() => {
+    const inLobby = !g.play;
+    lightGrp.visible = inLobby;
+    if(amb) amb.intensity = inLobby ? 0.28 : 0.72;
+    if(typeof sun !== 'undefined') sun.intensity = inLobby ? 0.12 : 0.75;
+    if(inLobby){
+      ceilLight.intensity = 1.32 + Math.sin(performance.now() * 0.004) * 0.06;
+    }
+  }, 150);
+})();
