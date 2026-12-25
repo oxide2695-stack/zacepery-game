@@ -212,3 +212,22 @@
 
   setInterval(() => { artGrp.visible = !g.play; }, 150);
 })();
+(function fixCameraReturnToTrain(){
+  const fixRnd = rnd.render.bind(rnd);
+  rnd.render = function(sc, cm){
+    if(g.play){
+      const carX = (3 - g.car) * 9.5;
+      if(g.intro > 0){
+        cam.position.set(carX - 1.5, 4.8, 7.6);
+        cam.lookAt(carX, 2.3, 1.8);
+      } else if(g.cam === 0){
+        cam.position.set(carX - 5.2, 5.4, 5.8);
+        cam.lookAt(carX + 1.5, 2.8, 1.8);
+      } else {
+        cam.position.set(carX + 6.5, 4.6, 4.5);
+        cam.lookAt(carX, 2.9, 1.8);
+      }
+    }
+    fixRnd(sc, cm);
+  };
+})();
